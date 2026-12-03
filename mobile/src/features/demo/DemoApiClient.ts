@@ -1,3 +1,4 @@
+import { currentReportingMonth } from "../energy/energySelection";
 import { translate as t } from "../../core/i18n";
 import { normalizeRuleDraft, validateRuleDraft } from "../rules/RuleDraftPolicy";
 import { addDays } from "../energy/chartPolicy";
@@ -90,15 +91,18 @@ export class DemoApiClient extends ApiClient {
     if (route === "GET /api/solar/production" || route === "GET /api/solar/production.csv") {
       const period = options.query?.period ?? "Today";
       if (period !== "Today" && period !== "Week" && period !== "Month" && period !== "CalendarMonth" && period !== "Custom") throw new ApiError(400, t("Select a valid generation period."));
-      const date = optionalDate(options.query?.date) ?? localDate(now, timeZone);
+      const reportZone = period === "CalendarMonth" ? this.state.site.solarEstimate.timeZoneId : timeZone;
+      const startDay = this.state.site.gridPurchase?.reportingMonthStartDay ?? 1;
+      const today = localDate(now, reportZone);
+      const date = optionalDate(options.query?.date) ?? (period === "CalendarMonth" ? currentReportingMonth(today, startDay) : today);
       const from = optionalDate(options.query?.from); const through = optionalDate(options.query?.through);
       const range = from && through ? { from, through } : undefined;
-      const { firstDate, lastDate } = demoProductionDates(period, date, range);
+      const { firstDate, lastDate } = demoProductionDates(period, date, range, startDay);
       if (period === "Custom" && (!from || !through) || firstDate < "2000-01-01" || lastDate < firstDate
-        || lastDate > addDays(localDate(now, timeZone), 366)
+        || lastDate > addDays(localDate(now, reportZone), 366)
         || (Date.parse(lastDate) - Date.parse(firstDate)) / 86400000 + 1 > 366)
         throw new ApiError(400, t("Choose a valid period of at most 366 days."));
-      const data = demoProduction(period, date, now, timeZone, range);
+      const data = demoProduction(period, date, now, reportZone, range, startDay);
       if (path.endsWith(".csv")) return sampleCsv(
         ["timestamp", "actual_kw", "observed_energy_kwh", "covered_seconds", "expected_seconds", "expected_kw", "partial"],
         data.hours.map(row => [row.timestamp, row.actualKw, row.observedEnergyKwh, row.coveredSeconds, row.expectedSeconds, row.expectedKw, row.partial]));
@@ -155,12 +159,15 @@ export class DemoApiClient extends ApiClient {
       if (method === "POST") options = { ...options, query: objectBody(options.body) as RequestOptions["query"] };
       const period = options.query?.period ?? "Day";
       if (period !== "Day" && period !== "Month" && period !== "Year" && period !== "Custom" && period !== "Week" && period !== "RollingMonth") throw new ApiError(400, t("Select a valid sales period."));
-      const date = optionalDate(options.query?.date) ?? localDate(now, timeZone);
+      const reportZone = period === "Month" ? this.state.site.solarSales.timeZoneId : timeZone;
+      const startDay = this.state.site.gridPurchase?.reportingMonthStartDay ?? 1;
+      const today = localDate(now, reportZone);
+      const date = optionalDate(options.query?.date) ?? (period === "Month" ? currentReportingMonth(today, startDay) : today);
       const from = optionalDate(options.query?.from); const through = optionalDate(options.query?.through);
       const allowFuture = method === "GET" && (options.query?.includeUpcoming === true || path.startsWith("/api/energy/balance"));
-      const latest = allowFuture ? addDays(localDate(now, timeZone), 366) : localDate(now, timeZone);
+      const latest = allowFuture ? addDays(localDate(now, reportZone), 366) : localDate(now, reportZone);
       if (date < "2000-01-01" || date > latest || period === "Custom" && (!from || !through || from < "2000-01-01" || from > through || (Date.parse(through) - Date.parse(from)) / 86400000 + 1 > 366 || through > latest)) throw new ApiError(400, t("Choose a valid period of at most 366 days."));
-      const data = demoSales(period, date, now, timeZone, from && through ? { from, through } : undefined);
+      const data = demoSales(period, date, now, reportZone, from && through ? { from, through } : undefined, startDay);
       if (path.startsWith("/api/energy/balance")) {
         const balance = demoBalance(data, this.state.site.gridPurchase ?? {});
         if (!path.endsWith(".csv")) return balance;
@@ -271,8 +278,9 @@ export class DemoApiClient extends ApiClient {
       if (estimate.deyeSolarPowerIsPvDcConfirmed === true && (!this.state.site.selectedDeviceSn
         || estimate.deyeSolarPowerConfirmedDeviceSn !== this.state.site.selectedDeviceSn))
         throw new ApiError(400, t("Confirm the currently saved selected inverter's PV source."));
-      const gridPurchase = body.gridPurchase == null ? this.state.site.gridPurchase : objectBody(body.gridPurchase);
-      if (gridPurchase && (!validDemoRate(gridPurchase.monthlyFeePln, 100000, 2) || !validDemoRate(gridPurchase.pricePlnPerKwh, 1000, 6)))
+      const gridPurchase = body.gridPurchase == null ? this.state.site.gridPurchase : { reportingMonthStartDay: this.state.site.gridPurchase?.reportingMonthStartDay, ...objectBody(body.gridPurchase) };
+      if (gridPurchase && (!validDemoRate(gridPurchase.monthlyFeePln, 100000, 2) || !validDemoRate(gridPurchase.pricePlnPerKwh, 1000, 6)
+        || gridPurchase.reportingMonthStartDay != null && (!Number.isInteger(gridPurchase.reportingMonthStartDay) || Number(gridPurchase.reportingMonthStartDay) < 1 || Number(gridPurchase.reportingMonthStartDay) > 31)))
         throw new ApiError(400, t("Enter valid nonnegative electricity purchase rates, or leave them blank."));
       this.state.site = JSON.parse(JSON.stringify({ ...body, gridPurchase, selectedDeviceSn: this.state.site.selectedDeviceSn,
         solarEstimate: { ...mergedEstimate, deyeSolarPowerConfirmedDeviceSn: estimate.deyeSolarPowerIsPvDcConfirmed === true

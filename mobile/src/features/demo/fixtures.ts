@@ -1,3 +1,4 @@
+import { reportingMonthWindow } from "../energy/energySelection";
 import type {
   Device, ExportSaleBucket, ExportSalesPeriod, ExportSalesResult, GridPurchaseRates,
   InverterData, Reading, Rule, RuleRunLog, Settings, SolarEstimateState, SolarHistoryPeriod, SolarHistoryResult, SolarSiteSettings
@@ -146,11 +147,12 @@ export function demoReadings(hours: number, now: Date, timeZone: string): Readin
   });
 }
 
-export function demoSales(period: ExportSalesPeriod, date: string, now: Date, timeZone: string, custom?: { from: string; through: string }): ExportSalesResult {
+export function demoSales(period: ExportSalesPeriod, date: string, now: Date, timeZone: string, custom?: { from: string; through: string }, reportingStart = 1): ExportSalesResult {
   const calendarPeriod = period === "Month" || period === "Year" ? period : "Day";
-  const anchor = period === "Custom" ? custom?.from ?? date : period === "Week" ? addDays(date, -6)
+  const report = period === "Month" ? reportingMonthWindow(date, reportingStart) : undefined;
+  const anchor = report ? report.from : period === "Custom" ? custom?.from ?? date : period === "Week" ? addDays(date, -6)
     : period === "RollingMonth" ? addDays(date, -29) : periodAnchor(date, calendarPeriod);
-  const throughDate = period === "Custom" ? addDays(custom?.through ?? date, 1)
+  const throughDate = report ? addDays(report.through, 1) : period === "Custom" ? addDays(custom?.through ?? date, 1)
     : period === "Week" || period === "RollingMonth" ? addDays(date, 1) : movePeriod(anchor, calendarPeriod, 1);
   const start = midnight(anchor, timeZone);
   const end = midnight(throughDate, timeZone);
@@ -204,20 +206,25 @@ export function demoSales(period: ExportSalesPeriod, date: string, now: Date, ti
 /** Offline sample only. Live balances are always calculated on the server. */
 export function demoBalance(sales: ExportSalesResult, tariff: GridPurchaseRates): EnergyBalanceResponse {
   function sample(input: ExportSaleBucket): EnergyBalanceBucket {
-    let bought = 0, fixed = 0;
+    let bought = 0;
     for (let h = 0; h < input.expectedHours; h++) {
       const hour = new Date(Date.parse(input.start) + h * 3600000);
-      const day = zonedDate(hour, sales.timeZoneId);
-      const midnightUtc = midnight(day, sales.timeZoneId);
-      const next = midnight(addDays(day, 1), sales.timeZoneId);
-      const [year, month] = day.split("-").map(Number);
       bought += Math.max(0, .66 - solarKw(hour, sales.timeZoneId) * .55);
-      fixed += (tariff.monthlyFeePln ?? 0) * 3600000
-        / ((next.getTime() - midnightUtc.getTime()) * new Date(Date.UTC(year!, month!, 0)).getUTCDate());
     }
     const available = input.expectedHours > 0;
     const purchase = available && tariff.pricePlnPerKwh != null ? bought * tariff.pricePlnPerKwh : null;
-    const fees = available && tariff.monthlyFeePln != null ? fixed : null;
+    let fees: number | null = available && tariff.monthlyFeePln != null ? 0 : null;
+    const through = Date.parse(input.end);
+    const asOf = Date.parse(sales.updatedAt ?? sales.end);
+    if (tariff.monthlyFeePln != null) {
+      let day = zonedDate(new Date(input.start), sales.timeZoneId);
+      for (let at = midnight(day, sales.timeZoneId).getTime(); at < through && at <= asOf;
+        day = addDays(day, 1), at = midnight(day, sales.timeZoneId).getTime()) {
+        if (at < Date.parse(input.start)) continue;
+        const [year, month] = day.split("-").map(Number);
+        fees = (fees ?? 0) + tariff.monthlyFeePln / new Date(Date.UTC(year!, month!, 0)).getUTCDate();
+      }
+    }
     const net = purchase !== null && fees !== null && input.estimatedDepositPln !== null
       ? purchase + fees - input.estimatedDepositPln : null;
     return { start: input.start, end: input.end, expectedHours: input.expectedHours, measuredHours: input.observedHours,
@@ -233,17 +240,18 @@ export function demoBalance(sales: ExportSalesResult, tariff: GridPurchaseRates)
 
 function rounded(value: number): number { return Number(value.toFixed(2)); }
 
-export function demoProductionDates(period: SolarHistoryPeriod, selected: string, custom?: { from: string; through: string }) {
-  const firstDate = period === "CalendarMonth" ? periodAnchor(selected, "Month") : period === "Custom" ? custom?.from ?? selected
+export function demoProductionDates(period: SolarHistoryPeriod, selected: string, custom?: { from: string; through: string }, reportingStart = 1) {
+  if (period === "CalendarMonth") { const { from, through } = reportingMonthWindow(selected, reportingStart); return { firstDate: from, lastDate: through }; }
+  const firstDate = period === "Custom" ? custom?.from ?? selected
     : addDays(selected, period === "Week" ? -6 : period === "Month" ? -29 : 0);
-  const lastDate = period === "CalendarMonth" ? addDays(movePeriod(firstDate, "Month", 1), -1) : period === "Custom" ? custom?.through ?? selected : selected;
+  const lastDate = period === "Custom" ? custom?.through ?? selected : selected;
   return { firstDate, lastDate };
 }
 
 export function demoProduction(period: SolarHistoryPeriod, date: string | undefined, now: Date, timeZone: string,
-  custom?: { from: string; through: string }): import("../../core/api/redesignTypes").ProductionView {
+  custom?: { from: string; through: string }, reportingStart = 1): import("../../core/api/redesignTypes").ProductionView {
   const today = zonedDate(now, timeZone);
-  const { firstDate, lastDate } = demoProductionDates(period, date ?? today, custom);
+  const { firstDate, lastDate } = demoProductionDates(period, date ?? today, custom, reportingStart);
   const start = midnight(firstDate, timeZone); const end = midnight(addDays(lastDate, 1), timeZone);
   const completedThrough = Math.floor(now.getTime() / 3600000) * 3600000;
   const forecastThrough = addDays(today, 15);

@@ -69,7 +69,7 @@ export type IntegrationTestResult = {
   checkedAt: string;
 };
 
-export type GridPurchaseRates = { monthlyFeePln?: number | null; pricePlnPerKwh?: number | null };
+export type GridPurchaseRates = { monthlyFeePln?: number | null; pricePlnPerKwh?: number | null; reportingMonthStartDay?: number | null };
 
 export type SolarSiteSettings = {
   gridPurchase?: GridPurchaseRates | null;

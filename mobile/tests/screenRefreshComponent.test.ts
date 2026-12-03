@@ -36,7 +36,7 @@ test("Energy production and hourly sheet pulls preserve the selected period and 
   try { for (const name of ["EnergyScreen", "HourlyTableSheet"]) { const calls: Call[] = []; prepare(mockApi(calls), { params: { period: "Month", date: "2026-10-04" } }); await act(async () => { renderer = create(React.createElement(components[name]!)); });
     if (name === "EnergyScreen") await act(async () => { renderer!.root.findAllByType("Pressable").find(button => button.props.accessibilityLabel === "7 days")!.props.onPress(); });
     const selected = calls.filter(call => call.method === "production").at(-1)!.args.slice(0, 2); calls.length = 0;
-    await act(async () => { control(renderer!).props.onRefresh(); }); assert.deepEqual(calls.map(call => call.method).sort(), name === "EnergyScreen" ? ["estimate", "inverter", "production"] : ["production"]); assert.deepEqual(calls.find(call => call.method === "production")!.args.slice(0, 2), selected); assert.equal(control(renderer!).props.refreshing, false);
+    await act(async () => { control(renderer!).props.onRefresh(); }); assert.deepEqual(calls.map(call => call.method).sort(), name === "EnergyScreen" ? ["estimate", "inverter", "production", "site"] : ["production"]); assert.deepEqual(calls.find(call => call.method === "production")!.args.slice(0, 2), selected); assert.equal(control(renderer!).props.refreshing, false);
     await close(renderer); renderer = undefined;
   } } finally { await close(renderer); }
 });

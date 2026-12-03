@@ -34,9 +34,9 @@ export function ExportView({ selection, onTodayResolved }: { selection: EnergySe
   const [error, setError] = useState<string | null>(null);
   const key = energySelectionKey(selection);
   const resource = useFocusedResource(`export:${key}`, useCallback(async (signal: AbortSignal) => {
-    const site = await api.getSiteSettings(signal); const selected = date ?? zonedDate(new Date(), site.solarSales.timeZoneId);
+    const selected = date ?? zonedDate(new Date(), (await api.getSiteSettings(signal)).solarSales.timeZoneId);
     return api.getSalesDetails(period, selected, signal, energyRequestRange(selection, selected), { includeUpcoming: true });
-  }, [api, period, date, selection.from, selection.through]), api);
+  }, [api, period, date, selection.from, selection.through, key]), api);
   const report = useEnergyCsv("grid-export", key);
   const data = resource.data; const today = data?.today ?? zonedDate(new Date()); const selected = data?.request.date ?? date ?? today;
   useEffect(() => { if (data?.today) onTodayResolved(data.today); }, [data?.today, onTodayResolved]);

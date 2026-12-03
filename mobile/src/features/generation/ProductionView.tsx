@@ -38,12 +38,12 @@ export function productionPoints(data: ProductionData, period: SolarHistoryPerio
 export function WeatherAttribution() { const { colors } = useTheme(); const { t } = useLanguage(); return <Pressable accessibilityRole="link" accessibilityLabel={t("Open-Meteo weather · CC BY 4.0")} onPress={()=>void Linking.openURL("https://open-meteo.com/")} style={{ minHeight:44,justifyContent:"center",paddingHorizontal:4 }}><Text style={{ fontSize:13,lineHeight:18,color:colors.ink2 }}>{t("Weather data by Open-Meteo.com, CC BY 4.0")}</Text></Pressable>; }
 export function ProductionView({ selection, onTodayResolved, inverter, timeZoneId }: { selection: EnergySelection; onTodayResolved: (today: string) => void; inverter?: InverterData | null; timeZoneId?: string }) {
   const { api } = useAuth(); const { t } = useLanguage(); const { colors } = useTheme(); const navigation=useNavigation<NativeStackNavigationProp<RootStackParamList & HomeStackParamList>>();
-  const period = productionPeriod(selection.period); const date = selection.date; const key = energySelectionKey(selection);
+  const period = productionPeriod(selection.period); const date = selection.period === "CalendarMonth" ? energyWindow(selection, zonedDate(new Date(), timeZoneId)).date : selection.date; const key = energySelectionKey(selection);
   const [how,setHow]=useState(false); const [chartIndex,setChartIndex]=useState<number>();
   const resource=useFocusedResource(`production:${key}`,useCallback((signal:AbortSignal)=>api.getProduction(period,date,signal,energyRequestRange(selection,zonedDate(new Date(),timeZoneId))),[api,period,date,selection.from,selection.through,timeZoneId]),api);
   const report=useEnergyCsv("production",key);
   const estimate=useFocusedResource("production-comparison",useCallback((signal:AbortSignal)=>api.getSolarEstimate(signal),[api]),api);
-  const data=resource.data; const today=data?.today??zonedDate(new Date(),timeZoneId);const selected=data?.date??date??today;
+  const data=resource.data; const today=data?.today??zonedDate(new Date(),timeZoneId);const selected=period==="CalendarMonth" ? energyWindow(selection,today).date : data?.date??date??today;
   useEffect(() => { if (data?.today) onTodayResolved(data.today); }, [data?.today, onTodayResolved]);
   const points=useMemo(()=>data?productionPoints(data,period,t):[],[data,period,t]);
   const displayed = energyWindow(selection, today);

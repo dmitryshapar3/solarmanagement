@@ -20,7 +20,7 @@ test("shared energy filters map the same inclusive window to both native APIs", 
   ] as const) {
     const selection: EnergySelection = { period, date: "2024-02-29", ...(period === "Custom" ? { from, through } : {}) };
     assert.equal(productionPeriod(period), production); assert.equal(salesPeriod(period), sales);
-    assert.deepEqual(energyWindow(selection, today), { date: "2024-02-29", from, through });
+    assert.deepEqual(energyWindow(selection, today), { date: period === "CalendarMonth" ? "2024-02-01" : "2024-02-29", from, through });
     assert.equal(energySelectionError(selection, today), null);
     assert.deepEqual(energyRequestRange(selection, today), period === "Custom" ? { from, through } : undefined);
   }
@@ -249,4 +249,49 @@ test("native Production keeps all 25 hours and distinguishes the two autumn 02:0
     assert.deepEqual(repeated.map((point: { timestamp: string }) => new Date(point.timestamp).toISOString()), ["2026-10-25T00:00:00.000Z", "2026-10-25T01:00:00.000Z"]);
     assert.match(repeated[0].description, /GMT\+2/); assert.match(repeated[1].description, /GMT\+1/);
   } finally { await close(renderer); }
+});
+
+
+test("shifted Month clamps February, chooses the active label and leaves rolling periods alone", () => {
+  const reportingMonthStartDay = 31;
+  assert.deepEqual(energyWindow({ period: "CalendarMonth", reportingMonthStartDay }, "2026-03-01"),
+    { date: "2026-02-01", from: "2026-02-28", through: "2026-03-30" });
+  assert.deepEqual(energyWindow({ period: "CalendarMonth", date: "2024-01-01", reportingMonthStartDay }, "2026-03-01"),
+    { date: "2024-01-01", from: "2024-01-31", through: "2024-02-28" });
+  assert.deepEqual(energyWindow({ period: "RollingMonth", reportingMonthStartDay }, "2026-03-01"),
+    { date: "2026-03-01", from: "2026-01-31", through: "2026-03-01" });
+});
+
+test("native tabs reuse the shifted Month label for Production, Export and Balance requests", async () => {
+  const calls: Call[] = []; prepare(calls); let renderer: ReturnType<typeof create> | undefined;
+  try {
+    const api = globals.__smartUi!.auth.api;
+    const getSettings = api.getSiteSettings;
+    api.getSiteSettings = async () => ({ ...await getSettings(), gridPurchase: { reportingMonthStartDay: 15 } });
+    const readSales = api.getSalesDetails;
+    api.getSalesDetails = async (...args: any[]) => ({ ...await readSales(...args), today: "2026-10-16" });
+    const { EnergyScreen } = await uiHarness('export { EnergyScreen } from "./src/features/energy/EnergyScreen";');
+    await act(async () => { renderer = create(React.createElement(EnergyScreen!)); });
+    const root = renderer!.root;
+    await tap(root, "Month");
+    assert.equal(input(root, "Month").props.value, "2026-09");
+    assert.deepEqual(calls.filter(v => v.method === "production").at(-1)?.args.slice(0, 2), ["CalendarMonth", "2026-09-01"]);
+    await tap(root, "Export");
+    assert.deepEqual(calls.filter(v => v.method === "sales").at(-1)?.args.slice(0, 2), ["Month", "2026-09-01"]);
+    await tap(root, "Energy balance");
+    assert.equal(calls.filter(v => v.method === "balance").at(-1)?.args[0].date, "2026-09-01");
+    await tap(root, "Custom");
+    assert.equal(input(root, "From").props.value, "2026-09-15");
+    assert.equal(input(root, "To (inclusive)").props.value, "2026-10-14");
+  } finally { await close(renderer); }
+});
+
+test("offline example books the full fixed share before the first Warsaw hour completes", () => {
+  const source = demoSales("Day", "2026-10-01", new Date("2026-09-30T22:01:00Z"), "Europe/Warsaw");
+  const data = demoBalance(source, { monthlyFeePln: 31, pricePlnPerKwh: 1 });
+  assert.equal(data.total.expectedHours, 0);
+  assert.equal(data.total.fixedFeesPln, 1);
+  assert.equal(data.total.netPln, null);
+  assert.equal(data.buckets[0]?.fixedFeesPln, 1);
+  assert.equal(data.buckets[1]?.fixedFeesPln, null);
 });

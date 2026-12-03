@@ -34,7 +34,7 @@ const auth = object({ token: v => typeof v === "string" && v.length > 0 && v.len
 const verification = object({ verificationId: str, expiresAt: date, retryAfterSeconds: num });
 const settings = object({ polling: object({ intervalSeconds: num }), display: object({ timeZoneId: str }) });
 const purchaseRate = (max: number): Check => v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
-const gridPurchase = object({ monthlyFeePln: optional(nullable(purchaseRate(100000))), pricePlnPerKwh: optional(nullable(purchaseRate(1000))) });
+const gridPurchase = object({ monthlyFeePln: optional(nullable(purchaseRate(100000))), pricePlnPerKwh: optional(nullable(purchaseRate(1000))), reportingMonthStartDay: optional(nullable((value) => purchaseRate(31)(value) && Number.isInteger(value) && Number(value) >= 1)) });
 const site = object({ gridPurchase: optional(nullable(gridPurchase)), solarEstimate: object({ ...numbers(["latitude", "longitude", "roof1Kwp", "roof2Kwp", "roof1Tilt", "roof2Tilt", "roof1Azimuth", "roof2Azimuth"]),
   ...Object.fromEntries(["roof1PanelCount", "roof2PanelCount", "roof1PanelsPerRow", "roof2PanelsPerRow"].map(key => [key, optional(nullable(panelInteger))])),
   locationLabel: str, timeZoneId: str, deyeSolarPowerIsPvDcConfirmed: bool, deyeSolarPowerConfirmedDeviceSn: str }),

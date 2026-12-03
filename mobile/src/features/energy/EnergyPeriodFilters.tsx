@@ -17,8 +17,9 @@ export function EnergyPeriodFilters({ selection, today, onChange }: {
   const key = energySelectionKey(selection);
   useEffect(() => { setDate(selection.period === "CalendarMonth" ? current.date.slice(0, 7) : current.date); setFrom(current.from); setThrough(current.through); setError(null); }, [key, today]);
   const choose = (value: EnergySelection) => {
-    const validation = energySelectionError(value, today); setError(validation);
-    if (!validation) onChange(value);
+    const selected = { ...value, reportingMonthStartDay: selection.reportingMonthStartDay };
+    const validation = energySelectionError(selected, today); setError(validation);
+    if (!validation) onChange(selected);
   };
   const apply = () => choose(selection.period === "Custom" ? { period: "Custom", date: from, from, through }
     : { period: selection.period, date: selection.period === "CalendarMonth" ? `${date}-01` : date });
@@ -32,7 +33,7 @@ export function EnergyPeriodFilters({ selection, today, onChange }: {
       </Pressable>)}
     </ScrollView>
     <PeriodNavigation caption={energyCaption(selection, today)} previous={canMoveEnergySelection(selection, today, -1)} next={canMoveEnergySelection(selection, today, 1)}
-      onPrevious={() => choose(moveEnergySelection(selection, today, -1))} onNext={() => choose(moveEnergySelection(selection, today, 1))} onToday={() => choose({ period: "Day", date: today })} />
+      onPrevious={() => choose(moveEnergySelection(selection, today, -1))} onNext={() => choose(moveEnergySelection(selection, today, 1))} onToday={() => choose({ period: "Day", date: today, implicitDate: true })} />
     <Card style={{ gap: 12, padding: 16 }}>
       {selection.period === "Custom" ? <>
         <TextField label="From" value={from} onChangeText={setFrom} placeholder={today} maxLength={10} error={error} />

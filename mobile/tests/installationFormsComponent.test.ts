@@ -217,3 +217,20 @@ test("house-direction controls keep fractional roof separation and change only t
     await h.change("Compass bearing · degrees", "360"); assert.ok(h.field("Compass bearing · degrees").props.error); assert.equal(h.header().props.disabled, true);
   } finally { await h.close(); }
 });
+
+test("Tariff validates a whole start day from 1 to 31 and saves without changing rates", async () => {
+  const h = await harness("TariffExportScreen", 180, false, { monthlyFeePln: 50.14, pricePlnPerKwh: 0.912291 });
+  const label = "Reporting month start day";
+  try {
+    assert.equal(h.field(label).props.value, "1");
+    for (const invalid of ["0", "32", "1.5"]) {
+      await h.change(label, invalid);
+      assert.equal(h.field(label).props.error, "Choose a reporting month start day between 1 and 31.");
+      assert.equal(h.header().props.disabled, true);
+      await h.pressSave();
+    }
+    assert.equal(h.puts.length, 0);
+    await h.change(label, "31"); await h.pressSave();
+    assert.deepEqual(h.puts[0].site.gridPurchase, { monthlyFeePln: 50.14, pricePlnPerKwh: 0.912291, reportingMonthStartDay: 31 });
+  } finally { await h.close(); }
+});

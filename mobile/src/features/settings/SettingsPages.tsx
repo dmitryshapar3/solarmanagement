@@ -31,11 +31,11 @@ function useDiscardGuard(dirty: boolean) {
   const navigation = useNavigation<Navigation>(); const { t } = useLanguage();
   usePreventRemove(dirty, ({ data }) => Alert.alert(t("Discard changes?"), t("Your unsaved changes will be lost."), [{ text: t("Keep editing"), style: "cancel" }, { text: t("Discard"), style: "destructive", onPress: () => navigation.dispatch(data.action) }]));
 }
-function SettingNumberField({ value, onValue, minimum, maximum, integer = false, isBearing = false, legacyBearing, ...props }: { value: number; onValue(value: number): void; minimum: number; maximum: number; integer?: boolean; isBearing?: boolean; legacyBearing?: number; label: string; unit?: string; editable?: boolean }) {
+function SettingNumberField({ value, onValue, minimum, maximum, integer = false, isBearing = false, legacyBearing, invalidMessage, ...props }: { value: number; onValue(value: number): void; minimum: number; maximum: number; integer?: boolean; isBearing?: boolean; legacyBearing?: number; invalidMessage?: string; label: string; unit?: string; editable?: boolean }) {
   const { t } = useLanguage(); const [text, setText] = useState(Number.isFinite(value) ? String(value) : ""); const [focused, setFocused] = useState(false);
   useEffect(() => { if (!focused || !Object.is(parseSettingNumber(text), value)) setText(Number.isFinite(value) ? String(value) : ""); }, [value, focused, text]);
   const error = isBearing ? settingBearingError(value, legacyBearing) : settingNumberError(value, minimum, maximum, integer);
-  return <View onTouchStart={() => setFocused(true)}><TextField {...props} value={text} onChangeText={next => { setFocused(true); setText(next); onValue(parseSettingNumber(next)); }} onBlur={() => setFocused(false)} error={error ? t(error, minimum, maximum) : null} keyboardType="numbers-and-punctuation" /></View>;
+  return <View onTouchStart={() => setFocused(true)}><TextField {...props} value={text} onChangeText={next => { setFocused(true); setText(next); onValue(parseSettingNumber(next)); }} onBlur={() => setFocused(false)} error={error ? invalidMessage ? t(invalidMessage) : t(error, minimum, maximum) : null} keyboardType="numbers-and-punctuation" /></View>;
 }
 function SettingPanelField({ value, onValue, count, rows = false, editable }: { value?: number | null; onValue(value: number | null): void; count?: number | null; rows?: boolean; editable: boolean }) {
   const { t } = useLanguage(); const [text, setText] = useState(value == null ? rows ? "0" : "" : String(value)); const [focused, setFocused] = useState(false);
@@ -125,8 +125,9 @@ export function TariffExportScreen() {
   const disabled = !r.canEdit || Boolean(r.busy); const source = sales?.priceSource ?? "pse";
   const purchase = r.draft?.site.gridPurchase;
   const invalidPurchase = purchaseRateError(purchase?.monthlyFeePln, purchaseMonthlyMaximum, 2)
-    || purchaseRateError(purchase?.pricePlnPerKwh, purchaseUnitMaximum, 6);
-  function purchaseField(key: "monthlyFeePln" | "pricePlnPerKwh", value: number | null) {
+    || purchaseRateError(purchase?.pricePlnPerKwh, purchaseUnitMaximum, 6)
+    || settingNumberError(purchase?.reportingMonthStartDay ?? 1, 1, 31, true);
+  function purchaseField(key: "monthlyFeePln" | "pricePlnPerKwh" | "reportingMonthStartDay", value: number | null) {
     if (disabled) return;
     r.setDraft(current => current && { ...current, site: { ...current.site,
       gridPurchase: { ...current.site.gridPurchase, [key]: value },
@@ -146,6 +147,10 @@ export function TariffExportScreen() {
   </Card>
     <Card style={{ gap: 14 }}>
       <SectionTitle title="Electricity purchase rates" />
+      <SettingNumberField label="Reporting month start day" value={purchase?.reportingMonthStartDay ?? 1}
+        minimum={1} maximum={31} integer invalidMessage="Choose a reporting month start day between 1 and 31."
+        editable={!disabled} onValue={value => purchaseField("reportingMonthStartDay", value)} />
+      <Text style={{ color: colors.ink3, fontSize: 13 }}>{t("The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.")}</Text>
       <SettingOptionalPurchaseRate label="Monthly fixed fees, gross" unit="PLN" value={purchase?.monthlyFeePln}
         maximum={purchaseMonthlyMaximum} precision={2} editable={!disabled} onValue={value => purchaseField("monthlyFeePln", value)} />
       <SettingOptionalPurchaseRate label="Fixed purchase price per kWh, gross" unit="PLN/kWh" value={purchase?.pricePlnPerKwh}

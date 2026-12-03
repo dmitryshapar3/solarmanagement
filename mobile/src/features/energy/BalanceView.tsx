@@ -11,7 +11,7 @@ import { AppButton, Banner, Card, DataRow, ErrorBanner, LoadingState, SectionTit
 import { ExportChart } from "../../ui/charts/ExportChart";
 import { useTheme } from "../../ui/theme/ThemeProvider";
 import { amount, momentCaption, tickCaption, zonedDate, type ChartPoint } from "./chartPolicy";
-import { energyRequestRange, energySelectionKey, salesPeriod, type EnergySelection } from "./energySelection";
+import { energyRequestRange, energySelectionKey, energyWindow, salesPeriod, type EnergySelection } from "./energySelection";
 import { useFocusedResource } from "./useFocusedResource";
 import { useEnergyCsv } from "./useEnergyCsv";
 
@@ -27,7 +27,8 @@ export function balancePoints(data: EnergyBalanceResponse, metric: BalanceMetric
     const label = momentCaption(bucket.start, timeZoneId);
     return { timestamp: bucket.start, label: tickCaption(bucket.start, timeZoneId, period),
       completed: value, partial: bucket.isPartial,
-      description: [label, amount(value, unit), bucket.expectedHours === 0 ? t("Upcoming")
+      description: [label, amount(value, unit), bucket.expectedHours === 0 && bucket.fixedFeesPln == null ? t("Upcoming")
+        : bucket.expectedHours === 0 ? `${t("Fixed fees")}: ${amount(bucket.fixedFeesPln, "PLN")}`
         : bucket.isPartial ? t("Covered hours only") : t("Completed hours only")].join(" · ") };
   });
 }
@@ -44,7 +45,7 @@ export function BalanceView({ selection, onTodayResolved }: { selection: EnergyS
   const resource = useFocusedResource(`balance:${key}`, useCallback(async (signal: AbortSignal) => {
     const selected = date ?? zonedDate(new Date(), (await api.getSiteSettings(signal)).solarSales.timeZoneId);
     return api.balance({ period, date: selected, ...energyRequestRange(selection, selected), includeUpcoming: true }, signal);
-  }, [api, period, date, from, through]), api);
+  }, [api, period, date, from, through, key]), api);
   const report = useEnergyCsv("energy-balance",key);
   const data = resource.data;
   useEffect(() => { if (data?.sales.today) onTodayResolved(data.sales.today); }, [data?.sales.today, onTodayResolved]);
@@ -57,7 +58,7 @@ export function BalanceView({ selection, onTodayResolved }: { selection: EnergyS
     <ErrorBanner message={resource.error ?? report.error} />
     <View style={{ gap: 8 }}><View style={{ flexDirection: "row", gap: 8 }}>
       <BalanceStat label="Purchased from grid" value={amount(total.purchasedKwh, "kWh")} detail={`${t("Purchase cost")}: ${amount(total.purchasePln, "PLN")}`} />
-      <BalanceStat label="Fixed fees" value={amount(total.fixedFeesPln, "PLN")} detail={t("Completed hours only")} />
+      <BalanceStat label="Fixed fees" value={amount(total.fixedFeesPln, "PLN")} />
     </View><View style={{ flexDirection: "row", gap: 8 }}>
       <BalanceStat label="Estimated deposit" value={amount(total.exportCreditPln, "PLN")} />
       <BalanceStat label="Estimated net cost" value={amount(net, "PLN")} detail={t(total.isPartial ? "Covered hours only" : "Completed hours only")} />
@@ -78,13 +79,13 @@ export function BalanceView({ selection, onTodayResolved }: { selection: EnergyS
       </View>
     </Card>
     <AppButton label="Download CSV" variant="secondary" compact loading={report.sharing}
-      onPress={() => void report.share(signal => api.balanceCsv({ period, date: date ?? sales.today, ...energyRequestRange(selection, sales.today), includeUpcoming: true }, signal))} />
+      onPress={() => void report.share(signal => api.balanceCsv({ period, date: period === "Month" ? energyWindow(selection, sales.today).date : date ?? sales.today, ...energyRequestRange(selection, sales.today), includeUpcoming: true }, signal))} />
     {showTable ? <Card style={{ gap: 10 }}>
       <SectionTitle title="Details" />
       {[...data.buckets].reverse().slice(0, table.limit).map(bucket => <View key={bucket.start} style={{ gap: 4, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line }}>
         <DataRow label={momentCaption(bucket.start, sales.timeZoneId)} value={amount(bucket.netPln ?? bucket.knownNetPln, "PLN")} />
-                <Text style={{ color: colors.ink2, fontSize: 13 }}>{amount(bucket.purchasedKwh, "kWh")} · {bucket.expectedHours === 0 ? t("Upcoming") : `${bucket.valuedHours} / ${bucket.expectedHours} h`}</Text>
-        {bucket.expectedHours > 0 ? <Text style={{ color: colors.ink2, fontSize: 13 }}>
+                <Text style={{ color: colors.ink2, fontSize: 13 }}>{amount(bucket.purchasedKwh, "kWh")} · {bucket.expectedHours === 0 && bucket.fixedFeesPln == null ? t("Upcoming") : `${bucket.valuedHours} / ${bucket.expectedHours} h`}</Text>
+        {(bucket.expectedHours > 0 || bucket.fixedFeesPln != null) ? <Text style={{ color: colors.ink2, fontSize: 13 }}>
           {t("Purchase cost")}: {amount(bucket.purchasePln, "PLN")} · {t("Fixed fees")}: {amount(bucket.fixedFeesPln, "PLN")} · {t("Estimated deposit")}: {amount(bucket.exportCreditPln, "PLN")}
         </Text> : null}
       </View>)}
@@ -95,13 +96,13 @@ export function BalanceView({ selection, onTodayResolved }: { selection: EnergyS
       <DataRow label="Gross grid import" value={amount(total.grossImportKwh, "kWh")} />
       <DataRow label="Measured hours" value={`${total.measuredHours} / ${total.expectedHours}`} />
       <DataRow label="Hours valued" value={`${total.valuedHours} / ${total.expectedHours}`} />
-      {total.isPartial ? <Text style={{ color: colors.warningText, fontSize: 13 }}>{t("A partial balance includes only hours with readings and a known export value.")}</Text> : null}
+      {total.isPartial ? <Text style={{ color: colors.warningText, fontSize: 13 }}>{t("The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.")}</Text> : null}
       <ErrorBanner message={sales.dataError} /><ErrorBanner message={sales.priceError} />
       <Text style={{ color: colors.ink3, fontSize: 13 }}>{t("Settlement time zone: {0}", sales.timeZoneId)}</Text>
       {sales.updatedAt ? <Text style={{ color: colors.ink3, fontSize: 13 }}>{t("Updated {0}", momentCaption(sales.updatedAt, sales.timeZoneId))}</Text> : null}
     </Card>
     {how ? <Card style={{ gap: 8 }}>
-      <Text style={{ color: colors.ink2 }}>{t("Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.")}</Text>
+      <Text style={{ color: colors.ink2 }}>{t("Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.")}</Text>
       <Text style={{ color: colors.ink2 }}>{t("This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.")}</Text>
     </Card> : null}
   </>;
