@@ -147,8 +147,8 @@ public sealed class EnergyFiltersBrowserTests
         await Assertions.Expect(page).ToHaveURLAsync(new Regex("/energy/balance\\?period=month&date=" + previousMonth + "-01"));
         await Assertions.Expect(page.GetByTestId("energy-period-filters").GetByLabel("Date", new() { Exact = true })).ToHaveValueAsync(previousMonth);
         await Assertions.Expect(page.GetByTestId("balance-fixed")).ToContainTextAsync("31.00");
-        await Assertions.Expect(page.GetByTestId("balance-purchased")).ToContainTextAsync("-");
-        await Assertions.Expect(page.GetByTestId("balance-total")).ToContainTextAsync("-");
+        await Assertions.Expect(page.GetByTestId("balance-purchased")).ToContainTextAsync("\u2014");
+        await Assertions.Expect(page.GetByTestId("balance-total")).ToContainTextAsync("\u2014");
         var csvLink = await page.GetByRole(AriaRole.Link, new() { Name = "Download CSV", Exact = true }).GetAttributeAsync("href");
         Assert.NotNull(csvLink);
         var csv = await context.APIRequest.GetAsync(app.Address + csvLink);
