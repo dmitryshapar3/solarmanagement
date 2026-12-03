@@ -23,8 +23,6 @@ public static class ApplicationServices
         // Database
         builder.Services.AddDbContextFactory<DeyeSolarDbContext>(options =>
             options.UseSqlServer(deployment.ConnectionString));
-        builder.Services.AddDbContext<DeyeSolarDbContext>(options =>
-            options.UseSqlServer(deployment.ConnectionString));
 
         // Identity
         builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>

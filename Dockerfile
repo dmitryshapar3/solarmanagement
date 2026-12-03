@@ -1,10 +1,10 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet restore src/DeyeSolar.Web/DeyeSolar.Web.csproj --locked-mode \
     && dotnet publish src/DeyeSolar.Web/DeyeSolar.Web.csproj -c Release -o /app/publish --no-self-contained --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app/publish .
 RUN mkdir -p /data/keys/integrations /data/integration-packages && chown -R app:app /data

@@ -37,6 +37,8 @@ internal sealed class WorkerConnection : IAsyncDisposable
             if (Environment.GetEnvironmentVariable(name) is { } value) start.Environment[name] = value;
         start.Environment["DOTNET_NOLOGO"] = "true";
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "true";
+        // Existing signed worker packages keep their original runtime configuration.
+        start.Environment["DOTNET_ROLL_FORWARD"] = "Major";
         _process = Process.Start(start) ?? throw new InvalidOperationException("Worker could not be started.");
         _reader = ReadResponsesAsync();
         _stderr = DrainErrorsAsync();

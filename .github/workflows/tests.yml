@@ -138,7 +138,7 @@ jobs:
         run: npm run audit
 
   test:
-    name: .NET 8 and SQL Server 2022
+    name: .NET 10 and SQL Server 2022
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -150,14 +150,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install .NET 8 SDK
+      - name: Install .NET 10 SDK
         id: dotnet
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
           dotnet-quality: ga
 
-      - name: Select the installed .NET 8 SDK
+      - name: Select the installed .NET 10 SDK
         env:
           TEST_DOTNET_SDK: ${{ steps.dotnet.outputs.dotnet-version }}
         run: |
@@ -165,8 +165,8 @@ jobs:
             printf '{"sdk":{"version":"%s","rollForward":"latestPatch"}}\n' "$TEST_DOTNET_SDK" > global.json
           fi
           case "$(dotnet --version)" in
-            8.0.*) ;;
-            *) echo "The regression suite requires the .NET 8 SDK." >&2; exit 1 ;;
+            10.0.*) ;;
+            *) echo "The regression suite requires the .NET 10 SDK." >&2; exit 1 ;;
           esac
 
       - name: Prepare isolated SQL credentials
@@ -208,7 +208,7 @@ jobs:
       - name: Build and run every test project
         run: |
           dotnet build DeyeSolar.sln --configuration Release --no-restore
-          pwsh tests/DeyeSolar.Web.Tests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium --only-shell
+          pwsh tests/DeyeSolar.Web.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium --only-shell
           dotnet test DeyeSolar.sln --configuration Release --no-build --logger trx
 
       - name: Verify test discovery and reject skipped tests

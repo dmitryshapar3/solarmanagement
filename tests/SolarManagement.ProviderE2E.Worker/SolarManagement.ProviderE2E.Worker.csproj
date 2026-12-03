@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../integrations/SolarManagement.Providers.ShellyCloud/SolarManagement.Providers.ShellyCloud.csproj" />
     <ProjectReference Include="../../integrations/SolarManagement.Providers.SolisCloud/SolarManagement.Providers.SolisCloud.csproj" />
