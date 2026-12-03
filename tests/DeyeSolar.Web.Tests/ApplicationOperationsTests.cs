@@ -64,8 +64,8 @@ public class ApplicationOperationsTests
             EnvironmentName = "Production", ApplicationName = typeof(Program).Assembly.GetName().Name,
             ContentRootPath = AppContext.BaseDirectory
         });
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.Sources.Clear();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Operations:DatabaseMode"] = "validate", ["ConnectionStrings:DefaultConnection"] = "Server=fixture.invalid;Database=UnknownApi;Encrypt=False",
