@@ -1,3 +1,14 @@
+export type EnergyBalanceBucket = {
+  start: string; end: string; expectedHours: number; measuredHours: number; valuedHours: number;
+  grossImportKwh: number | null; purchasedKwh: number | null; purchasePln: number | null; fixedFeesPln: number | null;
+  exportCreditPln: number | null; netPln: number | null; knownNetPln: number | null; isPartial: boolean;
+};
+export type EnergyBalanceResponse = {
+  sales: { start: string; end: string; today: string; timeZoneId: string; contractStartDate: string; dataError: string | null; priceError: string | null; updatedAt: string | null };
+  tariff: import("./types").GridPurchaseRates;
+  buckets: EnergyBalanceBucket[]; total: EnergyBalanceBucket; configured: boolean;
+};
+
 export type ProductionHour = { timestamp: string; actualKw: number | null; observedEnergyKwh: number | null; coveredSeconds: number; expectedSeconds: number; expectedKw: number | null; lowerKw: number | null; upperKw: number | null; partial: boolean };
 export type ProductionDay = { date: string; observedEnergyKwh: number | null; coveredSeconds: number; expectedSeconds: number; expectedEnergyKwh: number | null; lowerEnergyKwh: number | null; upperEnergyKwh: number | null; partial: boolean };
 export type ProductionView = { start: string; end: string; timeZoneId: string; date: string; today: string; hours: ProductionHour[]; days: ProductionDay[]; observedEnergyKwh: number | null; completedEnergyKwh: number | null; coveredSeconds: number; expectedSeconds: number; expectedEnergyKwh: number | null; bestHour: ProductionHour | null; currentHour: ProductionHour | null; sunrise: string | null; sunset: string | null; nextSunrise: string | null; forecastRetrievedAt: string | null; weatherError: string | null; actualError: string | null; partial: boolean;

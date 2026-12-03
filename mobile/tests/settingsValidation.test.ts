@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { panelCountError, panelsPerRowError, parseSettingNumber, settingBearingError, settingContractDateError, settingNumberError, settingTimeZoneError } from "../src/features/settings/formValidation";
+import { panelCountError, panelsPerRowError, parsePurchaseRate, parseSettingNumber, purchaseMonthlyMaximum, purchaseRateError, purchaseUnitMaximum, settingBearingError, settingContractDateError, settingNumberError, settingTimeZoneError } from "../src/features/settings/formValidation";
 import { compassPoint } from "../src/ui/forms/compassPolicy";
 test("site coordinate fields accept decimal comma and retain invalid partial numbers for field validation", () => {
   assert.equal(parseSettingNumber(" -52,31 "), -52.31);
@@ -36,4 +36,17 @@ test("optional panel counts and row sizes require bounded integers and validate 
   for (const value of [-1, 1.5, 1001, Number.NaN, Infinity]) { assert.ok(panelCountError(value)); assert.ok(panelsPerRowError(value)); }
   for (const [value, count] of [[undefined, 7], [null, 7], [0, 7], [7, 7], [1000, null], [1000, 0]] as const) assert.equal(panelsPerRowError(value, count), null);
   assert.ok(panelsPerRowError(8, 7));
+});
+
+test("optional gross purchase rate input follows server limits without rounding stored values", () => {
+  for (const [text, expected] of [["", null], ["  ", null], ["0", 0], ["0,00", 0], ["12,3400", 12.34], [".5", 0.5], ["100000", 100000]] as const)
+    assert.equal(parsePurchaseRate(text, purchaseMonthlyMaximum, 2), expected);
+  for (const text of ["-1", "+1", "12.345", "100000.01", "1e2", "0x12", "1,000.00", ".", "NaN"])
+    assert.ok(Number.isNaN(parsePurchaseRate(text, purchaseMonthlyMaximum, 2)));
+  assert.equal(parsePurchaseRate("0.1234560", purchaseUnitMaximum, 6), 0.123456);
+  for (const text of ["0.0000001", "1000.000001", "0.12345600000000001"])
+    assert.ok(Number.isNaN(parsePurchaseRate(text, purchaseUnitMaximum, 6)));
+  assert.ok(purchaseRateError(0.1234567, purchaseUnitMaximum, 6));
+  assert.equal(purchaseRateError(0.123456, purchaseUnitMaximum, 6), null);
+  assert.equal(purchaseRateError(null, purchaseMonthlyMaximum, 2), null);
 });

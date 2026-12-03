@@ -14,6 +14,7 @@ import { ProductionChart } from "../../ui/charts/ProductionChart";
 import { amount, dateCaption, known, momentCaption, tickCaption, type ChartPoint, zonedDate } from "../energy/chartPolicy";
 import { energyRequestRange, energySelectionKey, energyWindow, productionPeriod, type EnergySelection } from "../energy/energySelection";
 import { useFocusedResource } from "../energy/useFocusedResource";
+import { useEnergyCsv } from "../energy/useEnergyCsv";
 
 export function productionStatus(hour: ProductionHour, currentTimestamp?: string | null): string {
   if (hour.timestamp === currentTimestamp) return "In progress";
@@ -21,15 +22,18 @@ export function productionStatus(hour: ProductionHour, currentTimestamp?: string
   if (!known(hour.lowerKw) || !known(hour.upperKw)) return "Estimate unavailable";
   return hour.actualKw < hour.lowerKw ? "Below expected" : hour.actualKw > hour.upperKw ? "Above expected" : "Within expected range";
 }
-export function productionPoints(data: ProductionData, period: SolarHistoryPeriod, t: (...args: any[])=>string): ChartPoint[] {
+export function productionPoints(data: ProductionData, period: SolarHistoryPeriod, t: (phrase: string, ...args: unknown[])=>string,
+    trimQuietHours = false): ChartPoint[] {
+  const coverage = (partial: boolean, covered: number, expected: number) => partial && expected > 0
+    ? " · " + t("Partial interval · {0}% covered", Math.round(100 * covered / expected)) : "";
   if (period !== "Today") return data.days.map(day=>({ timestamp: `${day.date}T12:00:00Z`, label: day.date.slice(8), actual: day.observedEnergyKwh, expected: day.expectedEnergyKwh,
     possible: known(day.lowerEnergyKwh)&&known(day.upperEnergyKwh)?{lowerKw:day.lowerEnergyKwh,upperKw:day.upperEnergyKwh}:null,
-    description: t("{0} · Produced {1} · Expected {2}",dateCaption(day.date),amount(day.observedEnergyKwh,"kWh"),amount(day.expectedEnergyKwh,"kWh")) }));
+    description: t("{0} · Produced {1} · Expected {2}",dateCaption(day.date),amount(day.observedEnergyKwh,"kWh"),amount(day.expectedEnergyKwh,"kWh")) + coverage(day.partial, day.coveredSeconds, day.expectedSeconds), partial: day.partial }));
   const localHour = (at:string)=>Number(new Date(at).toLocaleString("en-GB",{timeZone:data.timeZoneId,hour:"2-digit",hourCycle:"h23"}));
   const outside = data.hours.some(h=>(localHour(h.timestamp)<5||localHour(h.timestamp)>20)&&((h.actualKw??0)>0||(h.upperKw??0)>0));
-  return data.hours.filter(h=>outside||(localHour(h.timestamp)>=5&&localHour(h.timestamp)<=20)).map(hour=>({ timestamp:hour.timestamp,label:tickCaption(hour.timestamp,data.timeZoneId),actual:hour.actualKw,expected:hour.expectedKw,
+  return data.hours.filter(h=>!trimQuietHours||outside||(localHour(h.timestamp)>=5&&localHour(h.timestamp)<=20)).map(hour=>({ timestamp:hour.timestamp,label:tickCaption(hour.timestamp,data.timeZoneId),actual:hour.actualKw,expected:hour.expectedKw,
     possible:known(hour.lowerKw)&&known(hour.upperKw)?{lowerKw:hour.lowerKw,upperKw:hour.upperKw}:null,
-    description:t("{0} · Actual {1} · Expected {2} · {3}",momentCaption(hour.timestamp,data.timeZoneId),amount(hour.actualKw,"kW"),known(hour.lowerKw)&&known(hour.upperKw)?`${amount(hour.lowerKw,"kW")}–${amount(hour.upperKw,"kW")}`:"—",t(productionStatus(hour,data.currentHour?.timestamp))) }));
+    description:t("{0} · Actual {1} · Expected {2} · {3}",momentCaption(hour.timestamp,data.timeZoneId),amount(hour.actualKw,"kW"),known(hour.lowerKw)&&known(hour.upperKw)?`${amount(hour.lowerKw,"kW")}–${amount(hour.upperKw,"kW")}`:"—",t(productionStatus(hour,data.currentHour?.timestamp))) + coverage(hour.partial, hour.coveredSeconds, hour.expectedSeconds), partial: hour.partial }));
 }
 export function WeatherAttribution() { const { colors } = useTheme(); const { t } = useLanguage(); return <Pressable accessibilityRole="link" accessibilityLabel={t("Open-Meteo weather · CC BY 4.0")} onPress={()=>void Linking.openURL("https://open-meteo.com/")} style={{ minHeight:44,justifyContent:"center",paddingHorizontal:4 }}><Text style={{ fontSize:13,lineHeight:18,color:colors.ink2 }}>{t("Weather data by Open-Meteo.com, CC BY 4.0")}</Text></Pressable>; }
 export function ProductionView({ selection, onTodayResolved, inverter, timeZoneId }: { selection: EnergySelection; onTodayResolved: (today: string) => void; inverter?: InverterData | null; timeZoneId?: string }) {
@@ -37,23 +41,28 @@ export function ProductionView({ selection, onTodayResolved, inverter, timeZoneI
   const period = productionPeriod(selection.period); const date = selection.date; const key = energySelectionKey(selection);
   const [how,setHow]=useState(false); const [chartIndex,setChartIndex]=useState<number>();
   const resource=useFocusedResource(`production:${key}`,useCallback((signal:AbortSignal)=>api.getProduction(period,date,signal,energyRequestRange(selection,zonedDate(new Date(),timeZoneId))),[api,period,date,selection.from,selection.through,timeZoneId]),api);
+  const report=useEnergyCsv("production",key);
   const estimate=useFocusedResource("production-comparison",useCallback((signal:AbortSignal)=>api.getSolarEstimate(signal),[api]),api);
   const data=resource.data; const today=data?.today??zonedDate(new Date(),timeZoneId);const selected=data?.date??date??today;
   useEffect(() => { if (data?.today) onTodayResolved(data.today); }, [data?.today, onTodayResolved]);
   const points=useMemo(()=>data?productionPoints(data,period,t):[],[data,period,t]);
-  const future = energyWindow(selection, today).through > today;
+  const displayed = energyWindow(selection, today);
+  const future = displayed.through > today;
   const best = future ? data?.bestForecastHour : data?.bestHour;
   return <>
     {data?.forecastIncomplete ? <Banner><Text style={{ fontSize: 13, color: colors.ink2 }}>{t(data.forecastAvailableFrom ? "Weather data is available only for part of this period. Dates without a forecast remain unavailable." : "Forecast unavailable")}</Text>{data.forecastAvailableFrom && data.forecastAvailableThrough ? <Text style={{ fontSize: 13, color: colors.ink2 }}>{t("Available forecast: {0} – {1}.", dateCaption(data.forecastAvailableFrom), dateCaption(data.forecastAvailableThrough))}</Text> : null}</Banner> : null}
-    <ErrorBanner message={resource.error??estimate.error} />
+    <ErrorBanner message={resource.error??estimate.error??report.error} />
     {resource.loading&&!data?<LoadingState label="Loading generation history..."/>:<>
       <View style={{flexDirection:"row",gap:8}}><Stat label="Produced" value={amount(data?.observedEnergyKwh,"kWh")} /><Stat label="Expected" value={amount(data?.expectedEnergyKwh??data?.availableExpectedEnergyKwh,"kWh")} detail={data?.forecastIncomplete?t("Total for available forecast days"):undefined} /></View><View style={{flexDirection:"row",gap:8}}><Stat label={future?"Expected best hour":"Best hour"} value={best ? amount(future?best.expectedKw:best.actualKw,"kW") : "—"} detail={best&&data ? momentCaption(best.timestamp,data.timeZoneId) : undefined}/><Stat label="Right now" value={inverter?.solarPowerValid===true && inverter.solarProduction>=0 ? amount(inverter.solarProduction/1000,"kW") : "—"} /></View>
       <Card style={{gap:14,padding:16}}><SectionTitle title="Production" trailing={<StatusPill label={data?.partial?"Partial data":"Measured"} />} />
-        <View style={{flexDirection:"row",flexWrap:"wrap",gap:16}}><Text style={{fontSize:13,color:colors.solar}}>{t("━ Actual")}</Text><Text style={{fontSize:13,color:colors.solar}}>{t("Forecast")}</Text><Text style={{fontSize:13,color:colors.ink3}}>{t("■ Expected range")}</Text></View>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:16}}><Text style={{fontSize:13,color:colors.solar}}>{t("━ Actual")}</Text><Text style={{fontSize:13,color:colors.solar}}>{t(displayed.through < today ? "Weather estimate" : "Forecast")}</Text><Text style={{fontSize:13,color:colors.ink3}}>{t("■ Expected range")}</Text></View>
+        {data ? <AppButton label="Download CSV" variant="quiet" compact loading={report.sharing}
+          onPress={() => void report.share(signal => api.productionCsv(period, selected, energyRequestRange(selection, today), signal))} /> : null}
         <ProductionChart key={key} points={points} onSelect={setChartIndex} bars={period!=="Today"} unit={period==="Today"?"kW":"kWh"} now={selected===today?new Date().toISOString():null} />
         <View style={{flexDirection:"row",gap:8}}><View style={{flex:1}}><AppButton label="Hourly table" icon={Table2} variant="quiet" compact onPress={()=>navigation.navigate("ProductionHourlySheet",{period,date:selected,...energyRequestRange(selection,today),selectedTimestamp:chartIndex===undefined?undefined:points[chartIndex]?.timestamp})} /></View><View style={{flex:1}}><AppButton label="How it works" icon={Info} variant="quiet" compact onPress={()=>setHow(v=>!v)} /></View></View>
         {data?.partial?<Text style={{fontSize:13,color:colors.ink2}}>{t("Partial data · totals for available intervals. Missing readings are not zero.")}</Text>:null}
-        <ErrorBanner message={data?.actualError??data?.weatherError} />
+        {data && data.expectedSeconds > 0 ? <DataRow label="Coverage" value={`${Math.round(100 * data.coveredSeconds / data.expectedSeconds)}%`} /> : null}
+        <ErrorBanner message={data?.actualError}/><ErrorBanner message={data?.weatherError}/>
       </Card>
     </>}
     <SolarComparison state={estimate.data} inverter={inverter} timeZone={timeZoneId??data?.timeZoneId??"Europe/Warsaw"} />

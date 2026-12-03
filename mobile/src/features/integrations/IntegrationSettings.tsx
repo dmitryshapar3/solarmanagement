@@ -189,6 +189,23 @@ export function IntegrationSettings({ api, isDemo = false, onSelectionChanged }:
   const packageAvailable = !draft || samePackage(draft.provider, draft.configuration.instance);
   const formDisabled = Boolean(busy || unsupported || !packageAvailable);
   const changed = draft ? integrationDraftChanged(draft) : false;
+  const canEnableDeyeHistory = !isDemo && draft?.configuration.instance.providerId === "deye.cloud"
+    && draft.configuration.instance.status === "enabled"
+    && ["1.0.0", "1.0.4"].includes(draft.configuration.instance.packageVersion)
+    && versions.some(version => version.providerId === "deye.cloud" && version.packageVersion === "1.0.5" && !unsupportedProvider(version));
+  const switchVersion = (draft: IntegrationDraft, target: string) => run("package", async signal => {
+    const saved = draft.configuration.instance;
+    const instance = await api.switchPackage(saved.id, { expectedRevision: saved.revision,
+      packageVersion: saved.packageVersion, packageDigest: saved.packageDigest, descriptorDigest: saved.descriptorDigest }, target, signal);
+    if (signal.aborted || !mounted.current || activeApi.current !== api) return;
+    setDraft(null);
+    setBindings([]);
+    setDiscovery(null);
+    setTestResult(null);
+    setInstances(current => current.map(item => item.id === instance.id ? instance : item));
+    await open(instance, signal);
+    if (!signal.aborted && mounted.current && activeApi.current === api) await onSelectionChanged?.();
+  });
   const providerOptions = (kind: "inverter" | "socket" | "other") => providers
     .filter(provider => kind === "other" ? !supportsDeviceKind(provider, "inverter") && !supportsDeviceKind(provider, "socket") : supportsDeviceKind(provider, kind))
     .map(provider => ({ value: provider.providerId, label: t(provider.displayName), disabled: Boolean(unsupportedProvider(provider)) }));
@@ -289,6 +306,9 @@ export function IntegrationSettings({ api, isDemo = false, onSelectionChanged }:
         <Text style={styles.detail}>{t(draft.provider.displayName)}</Text>
         <Text style={styles.detail}>{t("Installed package version: {0}", draft.configuration.instance.packageVersion)}</Text>
         <ErrorBanner message={versionError} />
+        {canEnableDeyeHistory ? <AppButton label={t("Enable PV history recovery")} variant="secondary"
+          loading={busy === "package"} disabled={formDisabled || changed}
+          onPress={() => { if (!changed && !formDisabled) void switchVersion(draft, "1.0.5"); }} /> : null}
         {versions.length > 1 ? <View style={styles.form}>
           <Text style={styles.title}>{t("Package version")}</Text>
           {versions.map(version => <AppButton key={`${version.packageVersion}:${version.packageDigest}`} label={t("Version {0}", version.packageVersion)}
@@ -298,19 +318,7 @@ export function IntegrationSettings({ api, isDemo = false, onSelectionChanged }:
           <AppButton label={t("Switch package version (discard draft)")} variant="secondary"
             disabled={Boolean(busy) || Boolean(unsupported) || !packageAvailable || targetVersion === draft.configuration.instance.packageVersion
               || !versions.some(version => version.packageVersion === targetVersion && !unsupportedProvider(version))}
-            onPress={() => void run("package", async signal => {
-              const saved = draft.configuration.instance;
-              const instance = await api.switchPackage(saved.id, { expectedRevision: saved.revision,
-                packageVersion: saved.packageVersion, packageDigest: saved.packageDigest, descriptorDigest: saved.descriptorDigest }, targetVersion, signal);
-              if (signal.aborted || !mounted.current || activeApi.current !== api) return;
-              setDraft(null);
-              setBindings([]);
-              setDiscovery(null);
-              setTestResult(null);
-              setInstances(current => current.map(item => item.id === instance.id ? instance : item));
-              await open(instance, signal);
-              if (!signal.aborted && mounted.current && activeApi.current === api) await onSelectionChanged?.();
-            })} />
+            onPress={() => void switchVersion(draft, targetVersion)} />
         </View> : null}
         <ErrorBanner message={unsupported || (!packageAvailable ? t("This integration version is no longer available. Your draft is preserved; refresh the catalog before continuing.") : null)} />
         <IntegrationFields draft={draft} disabled={formDisabled} onValue={patchValue} onSecret={patchSecret} renderAction={renderAction} />

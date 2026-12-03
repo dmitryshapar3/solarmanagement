@@ -189,3 +189,15 @@ test("demo panel counts persist exactly, preserve omitted legacy fields and reje
   await api.request("/api/settings/site", { method: "PUT", body: { ...legacy, solarEstimate: { ...legacy.solarEstimate, roof1PanelCount: 0, roof1PanelsPerRow: 1000 } } });
   assert.equal((await api.request<any>("/api/settings/site")).solarEstimate.roof1PanelCount, 0);
 });
+
+test("demo balance and authenticated-client CSV methods remain entirely offline", async () => {
+  const api = new DeyeSolarApi(new DemoApiClient(() => new Date("2026-10-25T19:00:00Z")));
+  const request = { period: "Day" as const, date: "2026-10-25" };
+  const balance = await api.balance(request);
+  assert.equal(balance.configured, true);
+  assert.equal(balance.buckets.length, 25);
+  assert.ok((balance.total.purchasedKwh ?? 0) > 0);
+  assert.match(await api.balanceCsv(request), /billed_import_kwh/);
+  assert.match(await api.salesCsv(request), /export_kwh/);
+  assert.match(await api.productionCsv("Today", request.date), /observed_energy_kwh/);
+});

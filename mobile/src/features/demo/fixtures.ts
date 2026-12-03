@@ -1,7 +1,8 @@
 import type {
-  Device, ExportSaleBucket, ExportSalesPeriod, ExportSalesResult,
+  Device, ExportSaleBucket, ExportSalesPeriod, ExportSalesResult, GridPurchaseRates,
   InverterData, Reading, Rule, RuleRunLog, Settings, SolarEstimateState, SolarHistoryPeriod, SolarHistoryResult, SolarSiteSettings
 } from "../../core/api/types";
+import type { EnergyBalanceBucket, EnergyBalanceResponse } from "../../core/api/redesignTypes";
 import { addDays, movePeriod, periodAnchor, zonedDate } from "../energy/chartPolicy";
 
 export const DEMO_API_BASE_URL = "https://demo.invalid";
@@ -45,6 +46,7 @@ export function createDemoState(now: Date): DemoState {
     },
     site: {
       selectedDeviceSn: "DEMO-INVERTER-001",
+      gridPurchase: { monthlyFeePln: 36, pricePlnPerKwh: 0.9 },
       solarEstimate: { latitude: 50, longitude: 20, locationLabel: "Demo rooftop", timeZoneId: "Europe/Warsaw",
         roof1Kwp: 3.5, roof2Kwp: 3, roof1Tilt: 25, roof2Tilt: 25, roof1Azimuth: 180, roof2Azimuth: 90, roof1PanelCount: 8, roof2PanelCount: 7, roof1PanelsPerRow: 4, roof2PanelsPerRow: 4, deyeSolarPowerIsPvDcConfirmed: true, deyeSolarPowerConfirmedDeviceSn: "DEMO-INVERTER-001" },
       solarSales: { contractStartDate: "2026-01-01", timeZoneId: "Europe/Warsaw", payNegativePrices: false, priceSource: "pse", manualPricePlnPerKwh: 0, priceFeedUrl: "" }
@@ -197,6 +199,36 @@ export function demoSales(period: ExportSalesPeriod, date: string, now: Date, ti
       estimatedDepositPln: rounded(currentExport * .52 * 1.23), observedSeconds: seconds
     } : null
   };
+}
+
+/** Offline sample only. Live balances are always calculated on the server. */
+export function demoBalance(sales: ExportSalesResult, tariff: GridPurchaseRates): EnergyBalanceResponse {
+  function sample(input: ExportSaleBucket): EnergyBalanceBucket {
+    let bought = 0, fixed = 0;
+    for (let h = 0; h < input.expectedHours; h++) {
+      const hour = new Date(Date.parse(input.start) + h * 3600000);
+      const day = zonedDate(hour, sales.timeZoneId);
+      const midnightUtc = midnight(day, sales.timeZoneId);
+      const next = midnight(addDays(day, 1), sales.timeZoneId);
+      const [year, month] = day.split("-").map(Number);
+      bought += Math.max(0, .66 - solarKw(hour, sales.timeZoneId) * .55);
+      fixed += (tariff.monthlyFeePln ?? 0) * 3600000
+        / ((next.getTime() - midnightUtc.getTime()) * new Date(Date.UTC(year!, month!, 0)).getUTCDate());
+    }
+    const available = input.expectedHours > 0;
+    const purchase = available && tariff.pricePlnPerKwh != null ? bought * tariff.pricePlnPerKwh : null;
+    const fees = available && tariff.monthlyFeePln != null ? fixed : null;
+    const net = purchase !== null && fees !== null && input.estimatedDepositPln !== null
+      ? purchase + fees - input.estimatedDepositPln : null;
+    return { start: input.start, end: input.end, expectedHours: input.expectedHours, measuredHours: input.observedHours,
+      valuedHours: input.valuedHours, purchasedKwh: available ? bought : null, grossImportKwh: available ? bought : null,
+      purchasePln: purchase, fixedFeesPln: fees, exportCreditPln: input.estimatedDepositPln,
+      netPln: net, knownNetPln: net, isPartial: input.valuedHours < input.expectedHours };
+  }
+  const { start, end, today, timeZoneId, contractStartDate, dataError, priceError, updatedAt } = sales;
+  return { sales: { start, end, today, timeZoneId, contractStartDate, dataError, priceError, updatedAt },
+    tariff, buckets: sales.buckets.map(sample), total: sample(sales),
+    configured: tariff.monthlyFeePln != null && tariff.pricePlnPerKwh != null };
 }
 
 function rounded(value: number): number { return Number(value.toFixed(2)); }

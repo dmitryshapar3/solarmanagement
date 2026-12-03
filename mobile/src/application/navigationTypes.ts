@@ -5,7 +5,7 @@ export type HomeStackParamList = { Home: undefined; LiveReadings: undefined; Set
   Language: undefined; TimeZone: undefined; Appearance: undefined; SignInSecurity: undefined; PasswordSessions: undefined;
   ChangePassword: undefined; DeleteAccount: undefined; EditProfile: undefined; Server: undefined; };
 export type AutomationsStackParamList = { AutomationsList: undefined; Activity: undefined; ReadingsLog: undefined };
-export type RootTabsParamList = { HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined; Energy: { segment?: "Production" | "Export" } | undefined; Devices: undefined; Automations: NavigatorScreenParams<AutomationsStackParamList> | undefined;
+export type RootTabsParamList = { HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined; Energy: { segment?: "Production" | "Export" | "Balance" } | undefined; Devices: undefined; Automations: NavigatorScreenParams<AutomationsStackParamList> | undefined;
  };
 export type RootStackParamList = { MainTabs: NavigatorScreenParams<RootTabsParamList> | undefined;
   AccountSettings: NavigatorScreenParams<HomeStackParamList> | undefined;

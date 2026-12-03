@@ -5,7 +5,7 @@ import { panelCountError, panelsPerRowError } from "../settings/formValidation";
 import { ApiClient, ApiError, type RequestOptions } from "../../core/api/ApiClient";
 import type { DisplaySettings, PollingSettings, Rule, RuleRequest, SolarSiteSettings } from "../../core/api/types";
 import {
-  createDemoState, DEMO_API_BASE_URL, DEMO_USERNAME, demoEstimate, demoInverter, demoReadings, demoSales, demoSolarHistory, demoProduction, demoProductionDates, type DemoState
+  createDemoState, DEMO_API_BASE_URL, DEMO_USERNAME, demoEstimate, demoInverter, demoReadings, demoSales, demoBalance, demoSolarHistory, demoProduction, demoProductionDates, type DemoState
 } from "./fixtures";
 
 /** A separate offline installation. No request, credential, or command can reach a server. */
@@ -87,7 +87,7 @@ export class DemoApiClient extends ApiClient {
       if (period !== "Today" && period !== "Week" && period !== "Month") throw new ApiError(400, t("Select a valid generation period."));
       return demoSolarHistory(period, optionalDate(options.query?.date), now, timeZone);
     }
-    if (route === "GET /api/solar/production") {
+    if (route === "GET /api/solar/production" || route === "GET /api/solar/production.csv") {
       const period = options.query?.period ?? "Today";
       if (period !== "Today" && period !== "Week" && period !== "Month" && period !== "CalendarMonth" && period !== "Custom") throw new ApiError(400, t("Select a valid generation period."));
       const date = optionalDate(options.query?.date) ?? localDate(now, timeZone);
@@ -98,7 +98,11 @@ export class DemoApiClient extends ApiClient {
         || lastDate > addDays(localDate(now, timeZone), 366)
         || (Date.parse(lastDate) - Date.parse(firstDate)) / 86400000 + 1 > 366)
         throw new ApiError(400, t("Choose a valid period of at most 366 days."));
-      return demoProduction(period, date, now, timeZone, range);
+      const data = demoProduction(period, date, now, timeZone, range);
+      if (path.endsWith(".csv")) return sampleCsv(
+        ["timestamp", "actual_kw", "observed_energy_kwh", "covered_seconds", "expected_seconds", "expected_kw", "partial"],
+        data.hours.map(row => [row.timestamp, row.actualKw, row.observedEnergyKwh, row.coveredSeconds, row.expectedSeconds, row.expectedKw, row.partial]));
+      return data;
     }
     if (route === "GET /api/activity") {
       const from = typeof options.query?.from === "string" ? options.query.from : new Date(now.getTime() - 168 * 3600000).toISOString();
@@ -146,16 +150,26 @@ export class DemoApiClient extends ApiClient {
       return { start:new Date(now.getTime()-historyHours(options.query?.hours)*3600000).toISOString(),end:now.toISOString(),aggregate,
         items:rows.map(row=>({...row,inverterId:"766ce5fb-f18b-4438-8718-d837397a7c78",configurationRevision:1,runtimeGeneration:1,solarObservedAt:row.timestamp})),gaps:[],nextCursor:page+rows.length<count?String(page+rows.length):null,partial:false };
     }
-    if (route === "GET /api/sales" || route === "POST /api/sales/prices/recheck") {
+    if (route === "GET /api/sales" || route === "POST /api/sales/prices/recheck"
+      || route === "GET /api/sales.csv" || route === "GET /api/energy/balance" || route === "GET /api/energy/balance.csv") {
       if (method === "POST") options = { ...options, query: objectBody(options.body) as RequestOptions["query"] };
       const period = options.query?.period ?? "Day";
       if (period !== "Day" && period !== "Month" && period !== "Year" && period !== "Custom" && period !== "Week" && period !== "RollingMonth") throw new ApiError(400, t("Select a valid sales period."));
       const date = optionalDate(options.query?.date) ?? localDate(now, timeZone);
       const from = optionalDate(options.query?.from); const through = optionalDate(options.query?.through);
-      const allowFuture = method === "GET" && options.query?.includeUpcoming === true;
+      const allowFuture = method === "GET" && (options.query?.includeUpcoming === true || path.startsWith("/api/energy/balance"));
       const latest = allowFuture ? addDays(localDate(now, timeZone), 366) : localDate(now, timeZone);
       if (date < "2000-01-01" || date > latest || period === "Custom" && (!from || !through || from < "2000-01-01" || from > through || (Date.parse(through) - Date.parse(from)) / 86400000 + 1 > 366 || through > latest)) throw new ApiError(400, t("Choose a valid period of at most 366 days."));
-      return demoSales(period, date, now, timeZone, from && through ? { from, through } : undefined);
+      const data = demoSales(period, date, now, timeZone, from && through ? { from, through } : undefined);
+      if (path.startsWith("/api/energy/balance")) {
+        const balance = demoBalance(data, this.state.site.gridPurchase ?? {});
+        if (!path.endsWith(".csv")) return balance;
+        return sampleCsv(["start_utc", "gross_import_kwh", "billed_import_kwh", "purchase_pln", "fixed_fees_pln", "estimated_export_credit_pln", "estimated_net_cost_pln"],
+          balance.buckets.map(row => [row.start, row.grossImportKwh, row.purchasedKwh, row.purchasePln, row.fixedFeesPln, row.exportCreditPln, row.netPln]));
+      }
+      if (path.endsWith(".csv")) return sampleCsv(["start", "export_kwh", "import_kwh", "credited_export_kwh", "energy_value_pln", "observed_seconds"],
+        (data.hours ?? []).map(row => [row.start, row.exportKwh, row.importKwh, row.creditedExportKwh, row.energyValuePln, row.observedSeconds]));
+      return data;
     }
     if (route === "GET /api/devices") return { devices: this.state.devices, lastUpdated: now.toISOString() };
     const deviceNameRoute = /^\/api\/devices\/([^/]+)\/name$/.exec(path);
@@ -257,7 +271,10 @@ export class DemoApiClient extends ApiClient {
       if (estimate.deyeSolarPowerIsPvDcConfirmed === true && (!this.state.site.selectedDeviceSn
         || estimate.deyeSolarPowerConfirmedDeviceSn !== this.state.site.selectedDeviceSn))
         throw new ApiError(400, t("Confirm the currently saved selected inverter's PV source."));
-      this.state.site = JSON.parse(JSON.stringify({ ...body, selectedDeviceSn: this.state.site.selectedDeviceSn,
+      const gridPurchase = body.gridPurchase == null ? this.state.site.gridPurchase : objectBody(body.gridPurchase);
+      if (gridPurchase && (!validDemoRate(gridPurchase.monthlyFeePln, 100000, 2) || !validDemoRate(gridPurchase.pricePlnPerKwh, 1000, 6)))
+        throw new ApiError(400, t("Enter valid nonnegative electricity purchase rates, or leave them blank."));
+      this.state.site = JSON.parse(JSON.stringify({ ...body, gridPurchase, selectedDeviceSn: this.state.site.selectedDeviceSn,
         solarEstimate: { ...mergedEstimate, deyeSolarPowerConfirmedDeviceSn: estimate.deyeSolarPowerIsPvDcConfirmed === true
           ? this.state.site.selectedDeviceSn : "" } })) as SolarSiteSettings;
       return;
@@ -348,4 +365,14 @@ function optionalDate(value: unknown): string | undefined {
 function localDate(now: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   return ["year", "month", "day"].map(name => parts.find(part => part.type === name)?.value).join("-");
+}
+
+
+function validDemoRate(value: unknown, max: number, precision: number): boolean {
+  return value == null || typeof value === "number" && Number.isFinite(value)
+    && value >= 0 && value <= max && Number(value.toFixed(precision)) === value;
+}
+
+function sampleCsv(header: string[], rows: (string | number | boolean | null)[][]): string {
+  return [header, ...rows].map(row => row.map(cell => '"' + String(cell ?? "").replaceAll('"', '""') + '"').join(",")).join("\n") + "\n";
 }

@@ -133,16 +133,25 @@ public static class RedesignEndpoints
                 }
             });
         });
+        api.MapGet("/energy/balance", async (HttpContext context, [Microsoft.AspNetCore.Mvc.FromServices] EnergyBalanceService service,
+            [Microsoft.AspNetCore.Mvc.FromServices] Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> settings,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            var data = await service.ReadAsync(ParseBalanceRequest(context, settings.CurrentValue.TimeZoneId, clock), ct);
+            context.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new
+            {
+                Sales = new { data.Sales.Start, data.Sales.End, data.Sales.Today, data.Sales.TimeZoneId, data.Sales.ContractStartDate,
+                    data.Sales.DataError, data.Sales.PriceError, data.Sales.UpdatedAt },
+                data.Tariff, data.Buckets, data.Total, data.Configured
+            });
+        }).WithMetadata(new InstallationPermissionMetadata(InstallationPermission.Read));
+
         api.MapGet("/energy/balance.csv", async (HttpContext context, [Microsoft.AspNetCore.Mvc.FromServices] EnergyBalanceService service,
             [Microsoft.AspNetCore.Mvc.FromServices] Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> settings,
             TimeProvider clock, CancellationToken ct) =>
         {
-            var query = context.Request.Query;
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),
-                TimeZoneInfo.FindSystemTimeZoneById(settings.CurrentValue.TimeZoneId)).DateTime);
-            if (!DeyeSolar.Web.Shared.EnergyPeriodSelection.TryParse(query["period"], query["date"], query["from"], query["through"],
-                today, out var selection)) throw new ArgumentException("Choose a valid calendar period of at most 366 days.");
-            var data = await service.ReadAsync(selection.ToSalesRequest(), ct);
+            var data = await service.ReadAsync(ParseBalanceRequest(context, settings.CurrentValue.TimeZoneId, clock), ct);
             var zone = TimeZoneInfo.FindSystemTimeZoneById(data.Sales.TimeZoneId);
             return new CsvDownload("energy-balance.csv", async (writer, token) =>
             {
@@ -165,6 +174,16 @@ public static class RedesignEndpoints
         api.MapPut("/settings/installation", async (InstallationSettingsChange request, [Microsoft.AspNetCore.Mvc.FromServices] InstallationSettingsService service, CancellationToken ct) =>
             Results.Ok(await service.SaveAsync(request, ct)))
             .WithMetadata(new InstallationPermissionMetadata(InstallationPermission.ManageSettings));
+    }
+
+    private static ExportSalesRequest ParseBalanceRequest(HttpContext context, string timeZoneId, TimeProvider clock)
+    {
+        var query = context.Request.Query;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),
+            TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        if (!DeyeSolar.Web.Shared.EnergyPeriodSelection.TryParse(query["period"], query["date"], query["from"], query["through"],
+            today, out var selection)) throw new ArgumentException("Choose a valid calendar period of at most 366 days.");
+        return selection.ToSalesRequest();
     }
 
     internal static ProductionRequest ParseProductionRequest(HttpContext context)

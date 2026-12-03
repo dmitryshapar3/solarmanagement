@@ -48,7 +48,7 @@ def validate(read, expected_build=None, expected_version=None):
         require(key not in info, f"Unexpected always-location permission: {key}")
     require("location" not in info.get("UIBackgroundModes", []), "Unexpected background-location capability")
 
-    source = json.loads((ROOT / "mobile/app.json").read_text())["expo"]
+    source = json.loads((ROOT / "mobile/app.json").read_text(encoding="utf-8"))["expo"]
     ios = source["ios"]
     expected = {
         "CFBundleIdentifier": ios["bundleIdentifier"],
@@ -70,7 +70,7 @@ def validate(read, expected_build=None, expected_version=None):
     for language in LANGUAGES:
         name = f"{language}.lproj/InfoPlist.strings"
         localized = plist(read(name), name)
-        catalog = json.loads((ROOT / "i18n" / f"{language}.json").read_text())
+        catalog = json.loads((ROOT / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         for key, phrase in purposes.items():
             translated = catalog.get(phrase)
             require(nonempty(translated), f"Missing {language} catalog purpose: {key}")

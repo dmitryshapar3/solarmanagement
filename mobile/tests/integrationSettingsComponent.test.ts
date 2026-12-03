@@ -594,3 +594,49 @@ test("an explicit version switch sends the saved revision guard and discards the
     delete globals.IS_REACT_ACT_ENVIRONMENT;
   }
 });
+
+test("the Deye history shortcut is limited to enabled legacy connections and protects unsaved settings", async () => {
+  const base = integrationFixture();
+  const provider = { ...base.provider, providerId: "deye.cloud" };
+  const sent: unknown[] = [];
+  const next = { ...provider, packageVersion: "1.0.5", packageDigest: "package-105", descriptorDigest: "schema-105" };
+  let saved = { ...base.configuration, instance: { ...base.configuration.instance, providerId: provider.providerId, status: "enabled" } };
+  const api = new IntegrationApi(new ApiClient({ baseUrl: "https://solar.example", transport: async (url, init) => {
+    const route = new URL(url).pathname;
+    let result: unknown = [];
+    if (route.endsWith("integration-providers")) result = { providers: [next], revision: "2" };
+    else if (route === "/api/v2/integrations") result = [saved.instance];
+    else if (route.endsWith("/versions")) result = [provider, next];
+    else if (route.endsWith("/versions/1.0.0/ui")) result = provider;
+    else if (route.endsWith("configuration")) result = saved;
+    else if (route.endsWith("/package")) {
+      sent.push(JSON.parse(init.body!));
+      saved = { ...saved, instance: { ...saved.instance, packageVersion: next.packageVersion,
+        packageDigest: next.packageDigest, descriptorDigest: next.descriptorDigest, revision: 8 } };
+      result = saved.instance;
+    }
+    return { status: 200, ok: true, text: async () => JSON.stringify(result) };
+  } }));
+  const globals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  globals.IS_REACT_ACT_ENVIRONMENT = true;
+  let renderer: ReturnType<typeof create> | undefined;
+  try {
+    const IntegrationSettings = await component();
+    await act(async () => { renderer = create(React.createElement(IntegrationSettings, { api })); });
+    const button = (label: string) => renderer!.root.findAllByType("button").find(item => item.props.label === label);
+    await act(async () => { button("Configure My equipment")!.props.onPress(); });
+    const field = () => renderer!.root.findByProps({ label: "Region *" });
+    await act(async () => { field().props.onChangeText("unsaved-draft"); });
+    assert.equal(button("Enable PV history recovery")!.props.disabled, true);
+    await act(async () => { button("Enable PV history recovery")!.props.onPress(); });
+    assert.deepEqual(sent, []);
+    await act(async () => { field().props.onChangeText("eu"); });
+    await act(async () => { button("Enable PV history recovery")!.props.onPress(); });
+    assert.deepEqual(sent, [{ guard: { expectedRevision: 7, packageVersion: "1.0.0",
+      packageDigest: "package-a", descriptorDigest: "schema-a" }, targetPackageVersion: "1.0.5" }]);
+    assert.equal(button("Enable PV history recovery"), undefined);
+  } finally {
+    if (renderer) await act(async () => renderer!.unmount());
+    delete globals.IS_REACT_ACT_ENVIRONMENT;
+  }
+});

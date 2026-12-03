@@ -33,7 +33,9 @@ const dashboard = object({ inverter: nullable(inverter), devicesLoaded: bool, de
 const auth = object({ token: v => typeof v === "string" && v.length > 0 && v.length <= 4096, username: str, expiresAt: date });
 const verification = object({ verificationId: str, expiresAt: date, retryAfterSeconds: num });
 const settings = object({ polling: object({ intervalSeconds: num }), display: object({ timeZoneId: str }) });
-const site = object({ solarEstimate: object({ ...numbers(["latitude", "longitude", "roof1Kwp", "roof2Kwp", "roof1Tilt", "roof2Tilt", "roof1Azimuth", "roof2Azimuth"]),
+const purchaseRate = (max: number): Check => v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+const gridPurchase = object({ monthlyFeePln: optional(nullable(purchaseRate(100000))), pricePlnPerKwh: optional(nullable(purchaseRate(1000))) });
+const site = object({ gridPurchase: optional(nullable(gridPurchase)), solarEstimate: object({ ...numbers(["latitude", "longitude", "roof1Kwp", "roof2Kwp", "roof1Tilt", "roof2Tilt", "roof1Azimuth", "roof2Azimuth"]),
   ...Object.fromEntries(["roof1PanelCount", "roof2PanelCount", "roof1PanelsPerRow", "roof2PanelsPerRow"].map(key => [key, optional(nullable(panelInteger))])),
   locationLabel: str, timeZoneId: str, deyeSolarPowerIsPvDcConfirmed: bool, deyeSolarPowerConfirmedDeviceSn: str }),
   solarSales: object({ contractStartDate: str, timeZoneId: str, payNegativePrices: bool, priceSource: optional(oneOf("pse", "manual", "feed")), manualPricePlnPerKwh: optional(num), priceFeedUrl: optional(str) }), selectedDeviceSn: str });
@@ -60,6 +62,23 @@ const sales = object({ priceSource: optional(oneOf("pse", "manual", "feed")), re
   buckets: array(object({ start: date, end: date, ...salesValues, ...numbers(["expectedHours", "observedHours", "valuedHours"]) })), dataError: nullable(str), priceError: nullable(str),
   currentHour: nullable(object({ start: date, observedThrough: nullable(date), ...salesValues, observedSeconds: num })), updatedAt: nullable(date), isPartial: bool,
   hours: optional(array(object({ start: date, exportKwh: nullable(num), importKwh: nullable(num), creditedExportKwh: nullable(num), energyValuePln: nullable(num), observedSeconds: num, averagePricePlnPerKwh: nullable(num), marketAveragePricePlnPerKwh: optional(nullable(num)) }))), missingPriceHours: optional(array(date)) });
+const balanceHours: Check = v => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 9000;
+const balanceBucketShape = object({
+  start: date, end: date, expectedHours: balanceHours, measuredHours: balanceHours, valuedHours: balanceHours,
+  grossImportKwh: nullable(purchaseRate(Number.MAX_VALUE)), purchasedKwh: nullable(purchaseRate(Number.MAX_VALUE)),
+  purchasePln: nullable(purchaseRate(Number.MAX_VALUE)), fixedFeesPln: nullable(purchaseRate(Number.MAX_VALUE)),
+  exportCreditPln: nullable(num), netPln: nullable(num), knownNetPln: nullable(num), isPartial: bool
+});
+const balanceBucket: Check = v => {
+  if (!balanceBucketShape(v)) return false;
+  const row = v as { start: string; end: string; expectedHours: number; measuredHours: number; valuedHours: number; isPartial: boolean };
+  return Date.parse(row.end) > Date.parse(row.start) && row.valuedHours <= row.measuredHours && row.measuredHours <= row.expectedHours
+    && row.isPartial === (row.valuedHours < row.expectedHours);
+};
+const balance = object({
+  sales: object({ start: date, end: date, today: str, timeZoneId: str, contractStartDate: str, dataError: nullable(str), priceError: nullable(str), updatedAt: nullable(date) }),
+  tariff: gridPurchase, buckets: array(balanceBucket), total: balanceBucket, configured: bool
+});
 const productionHour = object({ timestamp: date, actualKw: nullable(num), observedEnergyKwh: nullable(num), coveredSeconds: num, expectedSeconds: num,
   expectedKw: nullable(num), lowerKw: nullable(num), upperKw: nullable(num), partial: bool });
 const production = object({ start: date, end: date, timeZoneId: str, date: str, today: str, hours: array(productionHour),
@@ -123,6 +142,7 @@ function contract(path: string, method: string, query?: Record<string, unknown>)
   if (path === "/api/solar/history") return object({ ...strings(["start", "end", "timeZoneId", "selectedDate", "today"]), weatherError: nullable(str), actualError: nullable(str),
     points: array(object({ timestamp: date, possible: nullable(object({ lowerKw: num, upperKw: num })), actualKw: nullable(num) })) });
   if (path === "/api/sales" || path === "/api/sales/prices/recheck") return sales;
+  if (path === "/api/energy/balance") return balance;
   if (path === "/api/solar/production") return production;
   if (path === "/api/activity") return activity;
   if (/^\/api\/activity\/groups\/\d+\/checks$/.test(path)) return object({ nextCursor: nullable(str), items: array(object({ id: num, occurredAt: date, kind: str, reasonCode: nullable(str), batterySoc: nullable(num), solarWatts: nullable(num), state: nullable(bool), configurationVersion: nullable(str), generation: nullable(num) })) });

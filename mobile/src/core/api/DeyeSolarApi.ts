@@ -1,6 +1,6 @@
 import { AccountSecurityApi } from "./AccountSecurityApi";
 import { ApiClient, ApiError, type RequestOptions } from "./ApiClient";
-import type { ActivityChecks, ActivityFeed, DeviceDetails, DeviceHistory, ProductionView, ReadingsView, RuleEvaluation } from "./redesignTypes";
+import type { ActivityChecks, ActivityFeed, DeviceDetails, DeviceHistory, EnergyBalanceResponse, ProductionView, ReadingsView, RuleEvaluation } from "./redesignTypes";
 import { translate as t } from "../i18n";
 import { IntegrationApi } from "./IntegrationApi";
 import { SocketCommandCoordinator } from "./SocketCommandCoordinator";
@@ -23,6 +23,8 @@ import type { SolarSiteSettings } from "./types";
 import { ExportSalesPeriod, ExportSalesResult, SolarEstimateState, SolarHistoryPeriod, SolarHistoryResult } from "./types";
 import { BillingAccess, readBillingAccess } from "../../features/subscription/billingPolicy";
 
+type BalanceQuery = { period: ExportSalesPeriod; date: string; from?: string; through?: string; includeUpcoming?: boolean };
+
 export class DeyeSolarApi {
   request<T>(path: string, options?: RequestOptions): Promise<T> { return this.client.request(path, options); }
   exportZip(proof: import("./AccountSecurityApi").AccountSecurityProof, signal?: AbortSignal): Promise<Uint8Array> {
@@ -37,6 +39,10 @@ export class DeyeSolarApi {
   getProduction(period: SolarHistoryPeriod, date?: string, signal?: AbortSignal, range?: { from: string; through: string }): Promise<ProductionView> {
     return this.client.request("/api/solar/production", { query: { period, date, ...range }, signal });
   }
+  productionCsv(period: SolarHistoryPeriod, date: string, range?: { from: string; through: string }, signal?: AbortSignal): Promise<string> {
+    return this.client.request("/api/solar/production.csv", { query: { period, date, ...range, granularity: "hour" }, responseType: "csv", signal, timeoutMs: 60000 });
+  }
+
   getActivity(options: { from?: string; to?: string; ruleId?: number; changesOnly?: boolean; cursor?: string } = {}, signal?: AbortSignal): Promise<ActivityFeed> {
     return this.client.request("/api/activity", { query: options, signal });
   }
@@ -170,6 +176,18 @@ export class DeyeSolarApi {
   getSales(period: ExportSalesPeriod, date: string, signal?: AbortSignal, range?: { from: string; through: string }, options?: { includeUpcoming?: boolean }): Promise<ExportSalesResult> {
     return this.client.request<ExportSalesResult>("/api/sales", { query: { period, date, ...range, ...(options?.includeUpcoming ? { includeUpcoming: true } : {}) }, signal });
   }
+  balance(query: BalanceQuery, signal?: AbortSignal): Promise<EnergyBalanceResponse> {
+    return this.client.request("/api/energy/balance", { query, signal });
+  }
+
+  salesCsv(query: BalanceQuery, signal?: AbortSignal): Promise<string> {
+    return this.client.request("/api/sales.csv", { query, responseType: "csv", signal, timeoutMs: 60000 });
+  }
+
+  balanceCsv(query: BalanceQuery, signal?: AbortSignal): Promise<string> {
+    return this.client.request("/api/energy/balance.csv", { query, responseType: "csv", signal, timeoutMs: 60000 });
+  }
+
   getSalesDetails(period: ExportSalesPeriod, date: string, signal?: AbortSignal, range?: { from: string; through: string }, options?: { includeUpcoming?: boolean }): Promise<ExportSalesResult> {
     return this.client.request("/api/sales", { query: { period, date, ...range, details: true, ...(options?.includeUpcoming ? { includeUpcoming: true } : {}) }, signal });
   }

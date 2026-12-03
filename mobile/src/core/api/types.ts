@@ -69,7 +69,10 @@ export type IntegrationTestResult = {
   checkedAt: string;
 };
 
+export type GridPurchaseRates = { monthlyFeePln?: number | null; pricePlnPerKwh?: number | null };
+
 export type SolarSiteSettings = {
+  gridPurchase?: GridPurchaseRates | null;
   selectedDeviceSn: string;
   solarEstimate: {
     latitude: number; longitude: number; locationLabel: string; timeZoneId: string;

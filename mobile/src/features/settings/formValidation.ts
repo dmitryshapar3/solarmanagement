@@ -16,6 +16,28 @@ export function panelCountError(value?: number | null): string | null {
 export function panelsPerRowError(value?: number | null, count?: number | null): string | null {
   return value == null || Number.isInteger(value) && value >= 0 && value <= 1000 && !(count != null && count > 0 && value > count) ? null : "Use 0 for automatic rows. A positive row size cannot exceed the panel count.";
 }
+// Matches the server's nonnegative gross grid purchase rates and decimal limits.
+export const purchaseMonthlyMaximum = 100000;
+export const purchaseUnitMaximum = 1000;
+const invalidPurchaseRate = "Enter valid nonnegative electricity purchase rates, or leave them blank.";
+
+export function purchaseRateError(value: number | null | undefined, maximum: number, precision: number): string | null {
+  return value == null || Number.isFinite(value) && value >= 0 && value <= maximum
+    && Number(value.toFixed(precision)) === value ? null : invalidPurchaseRate;
+}
+
+export function parsePurchaseRate(value: string, maximum: number, precision: number): number | null {
+  const text = value.trim();
+  if (!text) return null;
+  // Accept ordinary dot/comma decimals, not grouping, signs, hexadecimal or scientific notation.
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)) return Number.NaN;
+  const normalized = text.replace(",", ".");
+  // Reject excess significant fractional digits before JS can round them silently.
+  const fraction = normalized.split(".")[1]?.replace(/0+$/, "") ?? "";
+  const result = Number(normalized);
+  return fraction.length <= precision && !purchaseRateError(result, maximum, precision) ? result : Number.NaN;
+}
+
 export function settingTimeZoneError(value: string): string | null {
   if (!value.trim()) return "Choose a valid time zone.";
   try { new Intl.DateTimeFormat("en", { timeZone: value }); return null; }

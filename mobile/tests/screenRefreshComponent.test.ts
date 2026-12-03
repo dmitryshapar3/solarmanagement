@@ -12,7 +12,7 @@ function mockApi(calls: Call[], delayedProduction?: () => Promise<unknown>) {
   return { sessionEpoch: 0, onSessionChange: () => () => {}, socketCommands: { sessionEpoch: 0, subscribe: () => () => {}, get: () => null, isRunning: () => false },
     getDashboard: (...args: unknown[]) => record("dashboard", args, dashboard), refreshDashboard: (...args: unknown[]) => record("inverter", args, dashboard), getSolarEstimate: (...args: unknown[]) => record("estimate", args, null),
     getProduction: (...args: unknown[]) => { calls.push({ method: "production", args }); return ++productionReads > 1 && delayedProduction ? delayedProduction() : Promise.resolve(null); },
-    getActivity: (...args: unknown[]) => record("activity", args, null), getSiteSettings: (...args: unknown[]) => record("site", args, state.site), getSales: (...args: unknown[]) => record("sales", args, null), getSalesDetails: (...args: unknown[]) => record("sales", args, null),
+    getActivity: (...args: unknown[]) => record("activity", args, null), getSiteSettings: (...args: unknown[]) => record("site", args, state.site), getSales: (...args: unknown[]) => record("sales", args, null), getSalesDetails: (...args: unknown[]) => record("sales", args, null), balance: (...args: unknown[]) => record("balance", args, null),
     accountSecurity: { getPermissions: (...args: unknown[]) => record("permissions", args, { role: "Owner", permissions: ["Read", "ControlDevices", "ManageRules"] }) }, integrations: { getSocketSources: (...args: unknown[]) => record("sources", args, [{ id: "fixture", name: "Inverter", isDefault: true }]) }, request: (...args: unknown[]) => record("account", args, { displayName: "Fixture", verifiedEmail: null, verifiedPhone: null }) };
 }
 function control(renderer: ReturnType<typeof create>) { return renderer.root.findAllByType("ScrollView").find(view => view.props.refreshControl)!.props.refreshControl; }
@@ -22,11 +22,11 @@ async function close(renderer?: ReturnType<typeof create>) { await act(async () 
 test("Home pull refresh reloads every resource once and waits for the slowest card", async () => {
   const calls: Call[] = []; let finish!: (value: unknown) => void; const slow = new Promise(resolve => { finish = resolve; }); prepare(mockApi(calls, () => slow)); let renderer: ReturnType<typeof create> | undefined;
   try { const Component = (await screens()).DashboardScreen!; await act(async () => { renderer = create(React.createElement(Component)); });
-    assert.deepEqual(calls.map(call => call.method).sort(), ["activity", "dashboard", "estimate", "permissions", "production", "sales", "site", "site", "sources"]);
+    assert.deepEqual(calls.map(call => call.method).sort(), ["activity", "balance", "dashboard", "estimate", "permissions", "production", "sales", "site", "site", "site", "sources"]);
     assert.equal(renderer!.root.findByType("ScrollView").props.alwaysBounceVertical, true); assert.equal(renderer!.root.findAllByType("Pressable").some(button => /Refresh|Retry/.test(button.props.accessibilityLabel ?? "")), false);
     calls.length = 0; const pull = control(renderer!).props.onRefresh; await act(async () => { pull(); pull(); });
-    assert.deepEqual(calls.map(call => call.method).sort(), ["activity", "estimate", "inverter", "permissions", "production", "sales", "site", "site", "sources"]); assert.equal(control(renderer!).props.refreshing, true);
-    await act(async () => { control(renderer!).props.onRefresh(); }); assert.equal(calls.length, 9);
+    assert.deepEqual(calls.map(call => call.method).sort(), ["activity", "balance", "estimate", "inverter", "permissions", "production", "sales", "site", "site", "site", "sources"]); assert.equal(control(renderer!).props.refreshing, true);
+    await act(async () => { control(renderer!).props.onRefresh(); }); assert.equal(calls.length, 11);
     await act(async () => { finish(null); await slow; }); assert.equal(control(renderer!).props.refreshing, false);
   } finally { await close(renderer); }
 });

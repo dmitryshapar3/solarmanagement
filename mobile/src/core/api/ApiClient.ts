@@ -34,7 +34,7 @@ export type RequestOptions = {
   timeoutMs?: number;
   // Wrong login credentials must not expire an unrelated session.
   skipUnauthorizedHandler?: boolean;
-  responseType?: "json" | "zip";
+  responseType?: "json" | "zip" | "csv";
 };
 
 export class ApiClient {
@@ -102,7 +102,7 @@ export class ApiClient {
     options.signal?.addEventListener("abort", cancel, { once: true });
     if (options.signal?.aborted) controller.abort();
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
-    const headers: Record<string, string> = { Accept: options.responseType === "zip" ? "application/zip" : "application/json", "Accept-Language": currentLocale() };
+    const headers: Record<string, string> = { Accept: options.responseType === "zip" ? "application/zip" : options.responseType === "csv" ? "text/csv" : "application/json", "Accept-Language": currentLocale() };
     if (options.ifMatch !== undefined) headers["If-Match"] = options.ifMatch;
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -140,6 +140,12 @@ export class ApiClient {
       const text = await response.text();
       // A late response or 401 must never affect a replacement session.
       if (controller.signal.aborted || revision !== this.revision) throw new Error(t("The request was canceled."));
+      if (response.ok && options.responseType === "csv") {
+        const mime = response.headers?.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
+        if (mime !== "text/csv" || text.length === 0 || text.length > 8 * 1024 * 1024)
+          throw new ApiError(response.status, "The server returned an invalid API response. Check the server URL and try again.");
+        return text as T;
+      }
       let payload: unknown;
       if (text) {
         try { payload = JSON.parse(text); }

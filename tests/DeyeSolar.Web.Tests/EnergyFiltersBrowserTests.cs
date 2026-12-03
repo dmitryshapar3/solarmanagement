@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using Microsoft.Playwright;
 
 namespace DeyeSolar.Web.Tests;
@@ -154,6 +155,25 @@ public sealed class EnergyFiltersBrowserTests
         var csv = await context.APIRequest.GetAsync(app.Address + csvLink);
         Assert.True(csv.Ok);
         Assert.Contains("estimated_net_cost_covered_hours_pln", await csv.TextAsync());
+        var apiUrl = app.Address + "/api/energy/balance?period=Month&date=" + previousMonth + "-01";
+        var api = await context.APIRequest.GetAsync(apiUrl);
+        Assert.True(api.Ok);
+        Assert.Contains("no-store", api.Headers["cache-control"]);
+        using (var json = JsonDocument.Parse(await api.TextAsync()))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("configured").GetBoolean());
+            Assert.Equal(1.234567m, root.GetProperty("tariff").GetProperty("pricePlnPerKwh").GetDecimal());
+            Assert.InRange(root.GetProperty("total").GetProperty("fixedFeesPln").GetDecimal(), 30.999m, 31.001m);
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("total").GetProperty("netPln").ValueKind);
+            Assert.False(root.GetProperty("sales").TryGetProperty("hours", out _));
+            Assert.InRange(root.GetProperty("buckets").GetArrayLength(), 28, 31);
+        }
+        var invalid = await context.APIRequest.GetAsync(app.Address + "/api/energy/balance?period=Custom&from=2025-01-01&through=2026-12-01");
+        Assert.Equal(400, invalid.Status);
+        await using var anonymous = await playwright.APIRequest.NewContextAsync();
+        var denied = await anonymous.GetAsync(apiUrl);
+        Assert.Equal(401, denied.Status);
         await renders.RunAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Value", Exact = true }).ClickAsync());
         await Assertions.Expect(page.GetByRole(AriaRole.Img, new() { Name = "Estimated net cost", Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();

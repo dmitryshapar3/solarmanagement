@@ -184,3 +184,18 @@ test("a trial socket quota failure preserves valid account access and its integr
     (error: unknown) => error instanceof ApiError && error.status === 402 && error.message.includes("one socket"));
   assert.equal(denied, 0);
 });
+
+test("energy CSV is authenticated, uses text/csv, and does not accept a sign-in HTML response", async () => {
+  const csv = '"start","billed_import_kwh"\n"2026-10-25T01:00:00Z","0"\n';
+  let contentType = "text/csv; charset=utf-8";
+  const client = new ApiClient({ baseUrl: "https://solar.example", token: "local-test-token", transport: async (url, init) => {
+    assert.equal(url, "https://solar.example/api/energy/balance.csv?period=Day");
+    assert.equal(init.headers.Authorization, "Bearer local-test-token");
+    assert.equal(init.headers.Accept, "text/csv");
+    assert.equal(init.redirect, "error");
+    return new Response(csv, { headers: { "Content-Type": contentType } });
+  } });
+  assert.equal(await client.request("/api/energy/balance.csv", { query: { period: "Day" }, responseType: "csv" }), csv);
+  contentType = "text/html";
+  await assert.rejects(client.request("/api/energy/balance.csv", { query: { period: "Day" }, responseType: "csv" }), ApiError);
+});

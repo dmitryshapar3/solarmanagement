@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type React from "react";
-export const globals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean; __smartUi?: { auth: any; resources?: Record<string, any>; route?: any; prevention?: any } };
+export const globals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean; __smartUi?: { auth: any; resources?: Record<string, any>; route?: any; prevention?: any; fileOps?: unknown[][] } };
 export const translateSource = 'export const translate=(phrase,...args)=>(phrase??"").replace(/\\{(\\d+)\\}/g,(token,index)=>args[Number(index)]===undefined?token:String(args[Number(index)]??""));';
 export async function uiHarness(entries: string, options: { stubComponents?: boolean; resources?: boolean; stubs?: Record<string, string> } = {}) {
   const bundle = await build({ stdin: { contents: entries, resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, platform: "node", format: "cjs", external: ["react", "react/jsx-runtime"], define: { __DEV__: "false" },
@@ -16,9 +16,11 @@ export async function uiHarness(entries: string, options: { stubComponents?: boo
         "@react-native-async-storage/async-storage": 'export default {getItem:async()=>null,setItem:async()=>{},removeItem:async()=>{}};',
         "expo-crypto": 'export const randomUUID=()=>"00000000-0000-0000-0000-000000000099";',
         "expo-clipboard": 'export const setStringAsync=async()=>{};',
+        "expo-file-system": 'export const Paths={cache:"test-cache"};export class File {exists=false;constructor(root,name){this.uri=root+"/"+name;}write(text){this.exists=true;globalThis.__smartUi?.fileOps?.push(["write",text]);}delete(){this.exists=false;globalThis.__smartUi?.fileOps?.push(["delete",this.uri]);}}',
+        "expo-sharing": 'export const isAvailableAsync=async()=>true,shareAsync=async(uri,options)=>globalThis.__smartUi?.fileOps?.push(["share",uri,options]);',
         "expo-blur": 'export const BlurView="BlurView";'
       };
-      builder.onResolve({ filter: /^expo-(?:location|file-system|sharing)$/ }, args => options.stubs?.[args.path] ? { path: args.path, namespace: "smart-stub" } : undefined);
+      builder.onResolve({ filter: /^expo-(?:location|file-system|sharing)$/ }, args => options.stubs?.[args.path] ? { path: args.path, namespace: "smart-stub" } : modules[args.path] ? { path: args.path, namespace: "smart-native" } : undefined);
       builder.onResolve({ filter: /^(react-native(?:-svg|-safe-area-context)?|@react-navigation\/(?:native|elements)|@react-native-async-storage\/async-storage|expo-(?:crypto|clipboard|blur))$/ }, args => ({ path: args.path, namespace: "smart-native" }));
       builder.onResolve({ filter: /^lucide-react-native$/ }, () => ({ path: "icons", namespace: "smart-native" }));
       builder.onResolve({ filter: /(?:^|\/)application\/(AuthContext|LanguageContext)$/ }, args => ({ path: args.path.endsWith("AuthContext") ? "auth" : "language", namespace: "smart-native" }));

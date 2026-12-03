@@ -11,6 +11,7 @@ export type ChartPoint = {
   expected?: number | null;
   completed?: number | null;
   provisional?: number | null;
+  partial?: boolean;
 };
 
 export const chartWidth = 360;

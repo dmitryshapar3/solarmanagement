@@ -5,7 +5,7 @@ import { act, create, type ReactTestInstance } from "react-test-renderer";
 import { readFileSync } from "node:fs";
 import { addDays } from "../src/features/energy/chartPolicy";
 import { canMoveEnergySelection, chooseEnergyPeriod, energyRequestRange, energySelectionError, energyWindow, moveEnergySelection, productionPeriod, salesPeriod, type EnergySelection } from "../src/features/energy/energySelection";
-import { createDemoState, demoProduction, demoSales } from "../src/features/demo/fixtures";
+import { createDemoState, demoBalance, demoProduction, demoSales } from "../src/features/demo/fixtures";
 import { globals, uiHarness } from "./support/uiHarness";
 
 const today = "2026-10-08";
@@ -49,7 +49,7 @@ test("native energy arrows move full weeks, 30-day windows, months and custom sp
     { period: "Custom", date: "2024-02-01", from: "2024-02-01", through: "2024-02-29" });
 });
 
-type Call = { method: "production" | "sales" | "recheck"; args: any[] };
+type Call = { method: "production" | "sales" | "recheck" | "balance" | "balance-csv"; args: any[] };
 function prepare(calls: Call[]) {
   const state = createDemoState(now);
   globals.IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,7 +59,14 @@ function prepare(calls: Call[]) {
     getSolarEstimate: async () => null,
     getSiteSettings: async () => ({ ...state.site, solarSales: { ...state.site.solarSales, timeZoneId: "UTC" } }),
     getProduction: async (...args: any[]) => { calls.push({ method: "production", args }); return demoProduction(args[0], args[1], now, "UTC", args[3]); },
-    getSalesDetails: async (...args: any[]) => { calls.push({ method: "sales", args }); return demoSales(args[0], args[1], now, "UTC", args[3], args[4]?.includeUpcoming); }
+    getSalesDetails: async (...args: any[]) => { calls.push({ method: "sales", args }); return demoSales(args[0], args[1], now, "UTC", args[3], args[4]?.includeUpcoming); },
+    balance: async (...args: any[]) => {
+      calls.push({ method: "balance", args });
+      const { period, date, from, through, includeUpcoming } = args[0];
+      return demoBalance(demoSales(period, date, now, "UTC", from && through ? { from, through } : undefined, includeUpcoming),
+        { monthlyFeePln: 31, pricePlnPerKwh: 1.25 });
+    },
+    balanceCsv: async (...args: any[]) => { calls.push({ method: "balance-csv", args }); return "start_utc,purchase_pln\n2026-10-08T10:00:00Z,1.25\n"; }
   } }, route: { params: {} } };
 }
 function press(root: ReactTestInstance, label: string) { return root.findAllByType("Pressable").find(button => button.props.accessibilityLabel === label || (!button.props.accessibilityLabel && button.findAllByType("Text").some(text => text.props.children === label)))!; }
@@ -100,6 +107,36 @@ test("actual native Energy tabs preserve calendar month, custom dates and all fi
       await tap(root, label!); assert.equal(calls.filter(call => call.method === "sales").at(-1)!.args[0], period);
       assert.equal(press(root, label!).props.accessibilityState.selected, true);
     }
+  } finally { await close(renderer); }
+});
+
+test("Balance keeps the committed range, displays accessible energy and expense charts, and shares the selected CSV", async () => {
+  const calls: Call[] = [];
+  prepare(calls); globals.__smartUi!.fileOps = [];
+  let renderer: ReturnType<typeof create> | undefined;
+  try {
+    const { EnergyScreen } = await uiHarness('export { EnergyScreen } from "./src/features/energy/EnergyScreen";');
+    await act(async () => { renderer = create(React.createElement(EnergyScreen!)); });
+    const root = renderer!.root;
+    await tap(root, "Export"); await tap(root, "Custom");
+    await type(root, "From", "2026-10-05"); await type(root, "To (inclusive)", "2026-10-10"); await tap(root, "Apply");
+    await type(root, "From", "2026-10-06"); // Draft is not submitted by changing tab.
+    await tap(root, "Energy balance");
+    assert.equal(input(root, "From").props.value, "2026-10-06");
+    const selected = { period: "Custom", date: "2026-10-05", from: "2026-10-05", through: "2026-10-10", includeUpcoming: true };
+    assert.deepEqual(calls.findLast(call => call.method === "balance")?.args[0], selected);
+    const chart = (label: string) => root.findAllByType("View").find(node => node.props.accessibilityLabel === label && node.props.accessibilityRole === "adjustable");
+    assert.ok(chart("Purchased from grid"));
+    const first = chart("Purchased from grid")!.props.accessibilityValue.text;
+    await act(async () => chart("Purchased from grid")!.props.onAccessibilityAction({ nativeEvent: { actionName: "decrement" } }));
+    assert.notEqual(chart("Purchased from grid")!.props.accessibilityValue.text, first);
+    await tap(root, "PLN");
+    assert.ok(chart("Estimated net cost"));
+    await tap(root, "Details");
+    assert.ok(root.findAllByType("Text").some(node => node.props.children === "Details"));
+    await tap(root, "Download CSV");
+    assert.deepEqual(calls.findLast(call => call.method === "balance-csv")?.args[0], selected);
+    assert.deepEqual(globals.__smartUi!.fileOps?.map(operation => operation[0]), ["write", "share", "delete"]);
   } finally { await close(renderer); }
 });
 
@@ -194,5 +231,22 @@ test("shared native Russian filters use the real catalog and a horizontal row wi
     assert.equal(renderer!.root.findByType("ScrollView").props.horizontal, true);
     for (const label of labels.slice(0, 5)) { const button = press(renderer!.root, catalog[label]); assert.ok(button); assert.ok(button.props.style.minHeight >= 44); await act(async () => button.props.onPress()); }
     assert.equal(selected.period, "Custom"); assert.equal(catalog.Custom, "Пользовательский");
+  } finally { await close(renderer); }
+});
+
+test("native Production keeps all 25 hours and distinguishes the two autumn 02:00 readings", async () => {
+  const calls: Call[] = []; prepare(calls); let renderer: ReturnType<typeof create> | undefined;
+  try {
+    const api = globals.__smartUi!.auth.api;
+    api.getProduction = async (...args: any[]) => demoProduction(args[0], args[1], new Date("2026-10-28T15:00:00Z"), "Europe/Warsaw", args[3]);
+    const { EnergyScreen, ProductionChart } = await uiHarness('export { EnergyScreen } from "./src/features/energy/EnergyScreen"; export { ProductionChart } from "./src/ui/charts/ProductionChart";');
+    await act(async () => { renderer = create(React.createElement(EnergyScreen!)); });
+    const root = renderer!.root;
+    await type(root, "Date", "2026-10-25"); await tap(root, "Apply");
+    const points = root.findByType(ProductionChart! as never).props.points;
+    assert.equal(points.length, 25);
+    const repeated = points.filter((point: {label: string}) => point.label.startsWith("02"));
+    assert.deepEqual(repeated.map((point: { timestamp: string }) => new Date(point.timestamp).toISOString()), ["2026-10-25T00:00:00.000Z", "2026-10-25T01:00:00.000Z"]);
+    assert.match(repeated[0].description, /GMT\+2/); assert.match(repeated[1].description, /GMT\+1/);
   } finally { await close(renderer); }
 });

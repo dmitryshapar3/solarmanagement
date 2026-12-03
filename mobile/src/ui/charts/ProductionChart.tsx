@@ -29,7 +29,7 @@ export function ProductionChart({ points, unit = "kW", bars = false, compact = f
         {!compact ? geometry.ticks.map((tick,i)=><SvgText key={`y${i}`} x={32} y={tick.y+4} fill={colors.ink3} fontSize={12} fontFamily="Onest-Medium" textAnchor="end">{tick.value.toLocaleString(formattingLocale(),{maximumFractionDigits:1})}</SvgText>) : null}
         {!compact ? <SvgText x={38} y={11} fill={colors.ink3} fontSize={12} fontFamily="Onest-Medium">{unit}</SvgText> : null}
         {!compact && point ? <Rect x={geometry.x(selected)-geometry.step/2} y={18} width={geometry.step} height={158} rx={4} fill={colors.selectedColumn} /> : null}
-        {bars ? points.map((p,i)=><ReactBar key={p.timestamp} x={geometry.x(i)} width={Math.max(2,geometry.step*.58)} actual={p.actual} lower={p.possible?.lowerKw} upper={p.possible?.upperKw} y={y} selected={i===selected} />) : <>
+        {bars ? points.map((p,i)=><ReactBar key={p.timestamp} x={geometry.x(i)} width={Math.max(2,geometry.step*.58)} actual={p.actual} lower={p.possible?.lowerKw} upper={p.possible?.upperKw} partial={p.partial} y={y} selected={i===selected} />) : <>
           {geometry.bandPaths.map((path,i)=><Path key={`band${i}`} d={path} fill={hero ? colors.onSun : colors.expectedBand} fillOpacity={hero ? .12 : 1} />)}
           {geometry.actualPaths.map((path,i)=><Path key={`actual${i}`} d={path} fill="none" stroke={lineColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />)}
           {geometry.actualDots.map((dot,i)=><Circle key={`dot${i}`} cx={dot.x} cy={dot.y} r={1.6} fill={lineColor} />)}
@@ -43,6 +43,6 @@ export function ProductionChart({ points, unit = "kW", bars = false, compact = f
     </View>
   </View>;
 }
-function ReactBar({ x,width,actual,lower,upper,y,selected }: { x:number;width:number;actual?:number|null;lower?:number;upper?:number;y:(value:number)=>number;selected:boolean }) {
-  const { colors } = useTheme(); return <>{known(lower)&&known(upper) ? <Rect x={x-width/2} y={y(upper)} width={width} height={Math.max(1,y(lower)-y(upper))} fill={colors.expectedBand} rx={4} /> : null}{known(actual)?<Rect x={x-width/2} y={y(actual)} width={width} height={Math.max(1.5,176-y(actual))} rx={4} fill={colors.solar} opacity={selected?1:.75}/>:null}</>;
+function ReactBar({ x,width,actual,lower,upper,y,selected,partial }: { x:number;width:number;actual?:number|null;lower?:number;upper?:number;y:(value:number)=>number;selected:boolean;partial?:boolean }) {
+  const { colors } = useTheme(); return <>{known(lower)&&known(upper) ? <Rect x={x-width/2} y={y(upper)} width={width} height={Math.max(1,y(lower)-y(upper))} fill={colors.expectedBand} rx={4} /> : null}{known(actual)?<Rect x={x-width/2} y={y(actual)} width={width} height={Math.max(1.5,176-y(actual))} rx={4} fill={partial?"transparent":colors.solar} stroke={partial?colors.solar:"none"} strokeDasharray={partial?"3 2":undefined} opacity={selected?1:.75}/>:null}</>;
 }

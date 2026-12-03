@@ -24,7 +24,7 @@ import { googleSignIn } from "../auth/googleSignIn";
 import { useInstallationSettings } from "./settingsResource";
 import { LanguageDropdown } from "./LanguageDropdown";
 import { validPriceFeedUrl } from "./exportPricingValidation";
-import { panelCountError, panelsPerRowError, parseSettingNumber, settingBearingError, settingContractDateError, settingNumberError, settingTimeZoneError } from "./formValidation";
+import { panelCountError, panelsPerRowError, parsePurchaseRate, parseSettingNumber, purchaseMonthlyMaximum, purchaseRateError, purchaseUnitMaximum, settingBearingError, settingContractDateError, settingNumberError, settingTimeZoneError } from "./formValidation";
 
 type Navigation = NavigationProp<HomeStackParamList & RootStackParamList>;
 function useDiscardGuard(dirty: boolean) {
@@ -42,6 +42,19 @@ function SettingPanelField({ value, onValue, count, rows = false, editable }: { 
   useEffect(() => { if (!focused) setText(value == null ? rows ? "0" : "" : Number.isFinite(value) ? String(value) : ""); }, [value, focused, rows]);
   const error = rows ? panelsPerRowError(value, count) : panelCountError(value);
   return <TextField label={rows ? "Panels per row" : "Panel count"} value={text} editable={editable} keyboardType="number-pad" helper={rows ? "0 = automatic row layout." : "Enter the panel count for each roof to show its panels."} error={error ? t(error) : null} onChangeText={next => { setFocused(true); setText(next); onValue(next.trim() ? parseSettingNumber(next) : rows ? 0 : null); }} onBlur={() => setFocused(false)} />;
+}
+function SettingOptionalPurchaseRate({ value, onValue, maximum, precision, label, unit, editable }: {
+  value?: number | null; onValue(value: number | null): void; maximum: number; precision: number; label: string; unit: string; editable: boolean;
+}) {
+  const { t } = useLanguage();
+  const format = (number?: number | null) => number == null || !Number.isFinite(number) ? "" : String(number);
+  const [text, setText] = useState(() => format(value));
+  useEffect(() => {
+    if (!Object.is(parsePurchaseRate(text, maximum, precision), value ?? null)) setText(format(value));
+  }, [value, text, maximum, precision]);
+  const error = purchaseRateError(value, maximum, precision);
+  return <TextField label={label} unit={unit} editable={editable} maxLength={24} keyboardType="decimal-pad" value={text}
+    error={error ? t(error) : null} onChangeText={next => { if (!editable) return; setText(next); onValue(parsePurchaseRate(next, maximum, precision)); }} />;
 }
 function InstallationForm({ title, resource: r, children, invalid = false }: { title: string; resource: ReturnType<typeof useInstallationSettings>; children: ReactNode; invalid?: boolean }) {
   const { t } = useLanguage(); const navigation = useNavigation<Navigation>(); useDiscardGuard(r.dirty);
@@ -110,18 +123,36 @@ export function SolarSiteScreen() {
 export function TariffExportScreen() {
   const r = useInstallationSettings(); const { t } = useLanguage(); const { colors } = useTheme(); const sales = r.draft?.site.solarSales;
   const disabled = !r.canEdit || Boolean(r.busy); const source = sales?.priceSource ?? "pse";
+  const purchase = r.draft?.site.gridPurchase;
+  const invalidPurchase = purchaseRateError(purchase?.monthlyFeePln, purchaseMonthlyMaximum, 2)
+    || purchaseRateError(purchase?.pricePlnPerKwh, purchaseUnitMaximum, 6);
+  function purchaseField(key: "monthlyFeePln" | "pricePlnPerKwh", value: number | null) {
+    if (disabled) return;
+    r.setDraft(current => current && { ...current, site: { ...current.site,
+      gridPurchase: { ...current.site.gridPurchase, [key]: value },
+    } });
+  }
   function field(key: keyof NonNullable<typeof sales>, value: string | boolean | number) { r.setDraft(current => current && { ...current, site: { ...current.site, solarSales: { ...current.site.solarSales, [key]: value } } }); }
   const price = sales?.manualPricePlnPerKwh ?? 0;
   const priceError = source === "manual" && (settingNumberError(price, 0, 1000) || Math.abs(price * 1e6 - Math.round(price * 1e6)) > 0.000001) ? "Choose a valid sale price from 0 to 1000 PLN/kWh or a public HTTPS CSV/XML URL." : null;
   const feedError = source === "feed" && !validPriceFeedUrl(sales?.priceFeedUrl ?? "") ? "Enter a public HTTPS CSV/XML URL." : null;
-  return <InstallationForm title="Tariff & export" resource={r} invalid={Boolean(sales && (settingContractDateError(sales.contractStartDate) || settingTimeZoneError(sales.timeZoneId) || priceError || feedError))}>{sales ? <Card style={{ gap: 14 }}>
+  return <InstallationForm title="Tariff & export" resource={r} invalid={Boolean(sales && (settingContractDateError(sales.contractStartDate) || settingTimeZoneError(sales.timeZoneId) || priceError || feedError || invalidPurchase))}>{sales ? <><Card style={{ gap: 14 }}>
     <SectionTitle title="Price source" />{([{ value: "pse", label: "PSE RCE" }, { value: "manual", label: "Fixed price" }, { value: "feed", label: "CSV / XML feed" }] as const).map(item => <AppButton key={item.value} label={item.label} variant={source === item.value ? "quiet" : "secondary"} disabled={disabled} onPress={() => field("priceSource", item.value)} />)}
     {source === "manual" ? <><SettingNumberField label="Sale price" unit="PLN/kWh" value={price} onValue={value => field("manualPricePlnPerKwh", value)} minimum={0} maximum={1000} editable={!disabled} />{priceError ? <ErrorBanner message={priceError} /> : null}</> : null}
     {source === "feed" ? <><TextField label="Price feed URL" value={sales.priceFeedUrl ?? ""} onChangeText={value => field("priceFeedUrl", value)} editable={!disabled} keyboardType="url" maxLength={2048} placeholder="https://example.com/prices.csv" error={feedError} /><Text style={{ color: colors.ink3, fontSize: 13 }}>{t("The feed updates automatically. Use interval_start, interval_end and price_pln_per_kwh or price_pln_per_mwh. Timestamps must include Z or a UTC offset.")}</Text></> : null}
     <TextField label="Contract start date" value={sales.contractStartDate} onChangeText={value => field("contractStartDate", value)} editable={!disabled} placeholder="YYYY-MM-DD" helper="Export before this date is excluded from contract totals." error={settingContractDateError(sales.contractStartDate)} />
     <TextField label="Export time zone" value={sales.timeZoneId} onChangeText={value => field("timeZoneId", value)} editable={!disabled} helper="Use a time zone such as Europe/Warsaw." error={settingTimeZoneError(sales.timeZoneId)} />
     {source !== "manual" ? <SwitchRow title="Include negative prices" subtitle="When enabled, negative market prices reduce the estimated export value." value={sales.payNegativePrices} onValueChange={value => field("payNegativePrices", value)} disabled={disabled} /> : null}
-  </Card> : null}</InstallationForm>;
+  </Card>
+    <Card style={{ gap: 14 }}>
+      <SectionTitle title="Electricity purchase rates" />
+      <SettingOptionalPurchaseRate label="Monthly fixed fees, gross" unit="PLN" value={purchase?.monthlyFeePln}
+        maximum={purchaseMonthlyMaximum} precision={2} editable={!disabled} onValue={value => purchaseField("monthlyFeePln", value)} />
+      <SettingOptionalPurchaseRate label="Fixed purchase price per kWh, gross" unit="PLN/kWh" value={purchase?.pricePlnPerKwh}
+        maximum={purchaseUnitMaximum} precision={6} editable={!disabled} onValue={value => purchaseField("pricePlnPerKwh", value)} />
+      <Text style={{ color: colors.ink3, fontSize: 13 }}>{t("Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.")}</Text>
+    </Card>
+  </> : null}</InstallationForm>;
 }
 export function DataRefreshScreen() {
   const r = useInstallationSettings(); const { t } = useLanguage(); const { colors } = useTheme();

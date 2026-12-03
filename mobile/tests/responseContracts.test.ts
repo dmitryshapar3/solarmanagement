@@ -129,3 +129,16 @@ test("history read cancellation reaches the real transport and preserves selecti
     complete({ status: 200, ok: true, text: async () => "[]" });
   }
 });
+
+test("balance contract accepts missing values but rejects invalid coverage and localized numbers", () => {
+  const start = "2026-10-25T01:00:00Z"; const end = "2026-10-25T02:00:00Z";
+  const row = { start, end, expectedHours: 1, measuredHours: 0, valuedHours: 0, grossImportKwh: null,
+    purchasedKwh: null, purchasePln: null, fixedFeesPln: 0, exportCreditPln: null, netPln: null, knownNetPln: null, isPartial: true };
+  const response = { sales: { start, end, today: "2026-10-25", timeZoneId: "Europe/Warsaw", contractStartDate: "2026-09-28", dataError: null, priceError: null, updatedAt: null },
+    tariff: { monthlyFeePln: 0, pricePlnPerKwh: .912291 }, buckets: [row], total: row, configured: true };
+  const valid = (payload: unknown) => validApiResponse("/api/energy/balance", "GET", payload);
+  assert.equal(valid(response), true);
+  assert.equal(valid({ ...response, tariff: { monthlyFeePln: -1 } }), false);
+  assert.equal(valid({ ...response, total: { ...row, valuedHours: 1 } }), false);
+  assert.equal(valid({ ...response, total: { ...row, netPln: "0,00" } }), false);
+});

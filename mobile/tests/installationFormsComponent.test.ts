@@ -8,9 +8,11 @@ import { createDemoState } from "../src/features/demo/fixtures";
 import type { InstallationSettings } from "../src/features/settings/settingsResource";
 import { globals, uiHarness } from "./support/uiHarness";
 
-async function harness(name: "SolarSiteScreen" | "TariffExportScreen" | "DataRefreshScreen", bearing = 180, legacyPanelFields = false) {
+async function harness(name: "SolarSiteScreen" | "TariffExportScreen" | "DataRefreshScreen", bearing = 180, legacyPanelFields = false, purchase?: InstallationSettings["site"]["gridPurchase"]) {
   const fixture = createDemoState(new Date("2026-10-06T12:00:00Z")); let saved: InstallationSettings = { site: structuredClone(fixture.site), polling: { intervalSeconds: 30 }, display: { timeZoneId: "Europe/Warsaw" }, primaryInverterId: null, inverters: [], version: "revision-original", integrationVersions: {} };
   saved.site.solarEstimate.roof1Azimuth = bearing;
+  if (purchase === undefined) delete saved.site.gridPurchase;
+  else saved.site.gridPurchase = purchase;
   if (legacyPanelFields) for (const key of ["roof1PanelCount", "roof2PanelCount", "roof1PanelsPerRow", "roof2PanelsPerRow"] as const) delete saved.site.solarEstimate[key];
   const puts: any[] = []; let header: { headerRight?: () => React.ReactElement<any> } = {};
   const navigation = { setOptions: (options: typeof header) => { header = options; }, dispatch() {}, navigate() {} };
@@ -96,6 +98,68 @@ test("tariff saves exact manual price, rejects excess precision, and preserves i
     await h.change("Price feed URL", "https://prices.example.com/feed.xml"); await h.pressSave();
     assert.equal(h.puts[1].site.solarSales.priceSource, "feed"); assert.equal(h.puts[1].site.solarSales.priceFeedUrl, "https://prices.example.com/feed.xml");
     assert.equal(h.puts[1].site.solarSales.manualPricePlnPerKwh, 0.123456);
+  } finally { await h.close(); }
+});
+
+const monthlyFee = "Monthly fixed fees, gross";
+const purchasePrice = "Fixed purchase price per kWh, gross";
+
+test("gross purchase rates save comma decimals atomically and preserve the difference between blank and zero", async () => {
+  const h = await harness("TariffExportScreen", 180, false, { monthlyFeePln: null, pricePlnPerKwh: null });
+  try {
+    assert.equal(h.field(monthlyFee).props.value, "");
+    assert.equal(h.field(purchasePrice).props.value, "");
+    await h.change(monthlyFee, "12,34");
+    await h.change(purchasePrice, "0,123456");
+    assert.equal(h.header().props.disabled, false);
+    await h.pressSave();
+    assert.deepEqual(h.puts[0].site.gridPurchase, { monthlyFeePln: 12.34, pricePlnPerKwh: 0.123456 });
+    assert.equal(h.puts[0].expectedVersion, "revision-original");
+    assert.equal(h.puts[0].site.solarSales.priceSource, "pse");
+
+    await h.change(monthlyFee, "");
+    await h.change(purchasePrice, "0");
+    await h.pressSave();
+    assert.deepEqual(h.puts[1].site.gridPurchase, { monthlyFeePln: null, pricePlnPerKwh: 0 });
+    assert.equal(h.puts[1].expectedVersion, "revision-next");
+    assert.equal(h.field(monthlyFee).props.value, "");
+    assert.equal(h.field(purchasePrice).props.value, "0");
+  } finally { await h.close(); }
+});
+
+test("gross purchase rejects invalid precision and bounds, preserves invalid dirty draft, and discards it safely", async () => {
+  const h = await harness("TariffExportScreen", 180, false, { monthlyFeePln: null, pricePlnPerKwh: null });
+  try {
+    await h.change(monthlyFee, "10.11");
+    const capturedSave = h.header().props.onPress;
+    for (const [label, invalid] of [[monthlyFee, "10.111"], [monthlyFee, "100000.01"], [monthlyFee, "-1"],
+      [purchasePrice, "0.1234567"], [purchasePrice, "1000.000001"], [purchasePrice, "1e2"]] as const) {
+      await h.change(label, invalid);
+      assert.equal(h.field(label).props.value, invalid);
+      assert.ok(h.field(label).props.error);
+      assert.equal(h.header().props.disabled, true);
+      assert.equal(globals.__smartUi.prevention.enabled, true);
+      await act(async () => capturedSave());
+      assert.equal(h.puts.length, 0);
+    }
+    await act(async () => h.renderer.root.findAllByType("button").find(node => node.props.label === "Discard changes")!.props.onPress());
+    assert.equal(h.field(monthlyFee).props.value, "");
+    assert.equal(h.field(purchasePrice).props.value, "");
+    assert.equal(h.field(monthlyFee).props.error, null);
+    assert.equal(h.field(purchasePrice).props.error, null);
+    assert.equal(globals.__smartUi.prevention.enabled, false);
+  } finally { await h.close(); }
+});
+
+test("a legacy installation without purchase rates keeps them omitted when saving only export settings", async () => {
+  const h = await harness("TariffExportScreen");
+  try {
+    assert.equal(h.field(monthlyFee).props.value, "");
+    assert.equal(h.field(purchasePrice).props.value, "");
+    await h.change("Contract start date", "2026-02-01");
+    await h.pressSave();
+    assert.equal(h.puts.length, 1);
+    assert.equal(Object.hasOwn(h.puts[0].site, "gridPurchase"), false);
   } finally { await h.close(); }
 });
 
