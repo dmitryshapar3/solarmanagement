@@ -353,7 +353,7 @@ else{var step=Steps(form)[form.StepIndex];var publicValues=PublicValues(form);@i
         _notice = T["Saved settings loaded."];
     });
     private static bool CanEnableDeyeHistory(FormState form) => form.Configuration.Instance is
-        { ProviderId: "deye.cloud", PackageVersion: "1.0.4", Status: "enabled" }
+        { ProviderId: "deye.cloud", PackageVersion: "1.0.0" or "1.0.4", Status: "enabled" }
         && form.Versions.Any(version => version.ProviderId == "deye.cloud" && version.PackageVersion == "1.0.5" && Supported(version));
 
     private Task EnableDeyeHistory() => Run(async () =>
