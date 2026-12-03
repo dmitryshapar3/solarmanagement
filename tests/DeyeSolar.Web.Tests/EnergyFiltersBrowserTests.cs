@@ -119,7 +119,14 @@ public sealed class EnergyFiltersBrowserTests
         await page.WaitForURLAsync(app.Address + "/");
         await Assertions.Expect(page.GetByTestId("today-energy-balance")).ToBeVisibleAsync();
         var renders = new BlazorRenderObserver(page);
-        await renders.RunAsync(() => page.GotoAsync(app.Address + "/settings"), requireNewCircuit: true);
+        await page.GotoAsync(app.Address + "/settings");
+        await BrowserBillingDeadlineTests.AssertLiveDrawerEventAsync(page,
+            page.GetByRole(AriaRole.Button, new() { Name = "Open navigation", Exact = true }));
+        var backdrop = page.GetByRole(AriaRole.Button, new() { Name = "Close navigation", Exact = true });
+        var bounds = await backdrop.BoundingBoxAsync();
+        Assert.NotNull(bounds);
+        await backdrop.ClickAsync(new() { Position = new() { X = bounds.Width - 12, Y = bounds.Height / 2 } });
+        await Assertions.Expect(backdrop).ToBeHiddenAsync();
         var monthly = page.GetByLabel("Monthly fixed fees, gross", new() { Exact = true });
         var variable = page.GetByLabel("Fixed purchase price per kWh, gross", new() { Exact = true });
         await Assertions.Expect(monthly).ToHaveValueAsync("");
