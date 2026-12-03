@@ -5,6 +5,7 @@
 @inject NavigationManager Nav
 @inject TimeProvider Clock
 @inject Microsoft.Extensions.Options.IOptionsMonitor<SolarSalesOptions> SalesOptions
+@inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.GridPurchaseOptions> ReportingOptions
 @implements IAsyncDisposable
 
 <PageTitle>@T["Energy balance"] · SmartSolar</PageTitle>
@@ -27,7 +28,7 @@
         <div class="kpi">
             <div class="kpi-label">@T["Fixed fees"]</div>
             <div class="kpi-value" data-testid="balance-fixed">@T.Number(total.FixedFeesPln)<small> PLN</small></div>
-            <small>@T["Completed hours only"]</small>
+            <small>@T["Daily share posts at local midnight."]</small>
         </div>
         <div class="kpi">
             <div class="kpi-label">@T["Estimated deposit"]</div>
@@ -37,7 +38,7 @@
         <div class="kpi">
             <div class="kpi-label">@T["Estimated net cost"]</div>
             <div class="kpi-value" data-testid="balance-total">@T.Number(total.NetPln ?? total.KnownNetPln)<small> PLN</small></div>
-            <small>@(total.IsPartial ? T["Covered hours only"] : T["Completed hours only"])</small>
+            <small>@(total.IsPartial ? T["Fixed fees accrued; energy includes covered hours only."] : T["Daily share posts at local midnight."])</small>
             <small data-testid="balance-coverage">@T["Hours valued"]: @total.ValuedHours / @total.ExpectedHours</small>
         </div>
     </div>
@@ -50,7 +51,7 @@
     @if (data.Sales.PriceError is not null) { <div class="banner">@T.Translate(data.Sales.PriceError)</div> }
     @if (total.IsPartial)
     {
-        <div class="banner" role="status">@T["A partial balance includes only hours with readings and a known export value."]</div>
+        <div class="banner" role="status">@T["The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value."]</div>
     }
     <UiCard Title="@T["Energy balance"]">
         <BalancePlot Data="data" SelectedIndex="_selected" SelectedIndexChanged="SelectInterval" />
@@ -78,7 +79,7 @@
                             <td class="numeric">@T.Number(bucket.PurchasedKwh)</td><td class="numeric">@T.Number(bucket.PurchasePln)</td>
                             <td class="numeric">@T.Number(bucket.FixedFeesPln)</td><td class="numeric">@T.Number(bucket.ExportCreditPln)</td>
                             <td class="numeric">@T.Number(bucket.NetPln ?? bucket.KnownNetPln) @if (bucket.IsPartial && bucket.KnownNetPln.HasValue) { <small>@T["Partial data"]</small> }</td>
-                            <td>@if (bucket.ExpectedHours == 0) { @T["Upcoming"] } else { <span>@bucket.ValuedHours / @bucket.ExpectedHours h</span> }</td>
+                            <td>@if (bucket.ExpectedHours == 0 && !bucket.FixedFeesPln.HasValue) { @T["Upcoming"] } else { <span>@bucket.ValuedHours / @bucket.ExpectedHours h</span> }</td>
                         </tr>
                     }
                 </tbody>
@@ -91,7 +92,7 @@
         </div>
     </UiCard>
     <UiCard Title="@T["How settlement works"]">
-        <p>@T["Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day."]</p>
+        <p>@T["Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight."]</p>
         <p>@T["This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees."]</p>
         <UiButton Href="/settings#purchase">@T["Electricity purchase rates"]</UiButton>
     </UiCard>
@@ -114,11 +115,11 @@
 
     protected override void OnInitialized() => _queries.StartRefresh(Clock, TimeSpan.FromMinutes(5),
         () => InvokeAsync(() => _queries.IsLoading ? Task.CompletedTask
-            : Load(DateQuery is null && _window.Period == EnergyPeriod.Day ? _window with { Date = Today } : _window)));
+            : Load(DateQuery is null ? (_window with { ReportingMonthStartDay = ReportingOptions.CurrentValue.GetReportingMonthStartDay() }).AtCurrentDate(Today) : _window)));
 
     protected override Task OnParametersSetAsync()
     {
-        if (!EnergyPeriodSelection.TryParse(PeriodQuery, DateQuery, FromQuery, ThroughQuery ?? ToQuery, Today, out var selection))
+        if (!EnergyPeriodSelection.TryParse(PeriodQuery, DateQuery, FromQuery, ThroughQuery ?? ToQuery, Today, out var selection, ReportingOptions.CurrentValue.GetReportingMonthStartDay()))
         { _error = "Choose a valid period of at most 366 days."; _data = null; return Task.CompletedTask; }
         if (_window != selection) _pinned = false;
         _window = selection;

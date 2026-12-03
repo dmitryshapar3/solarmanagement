@@ -85,7 +85,7 @@ public sealed class InstallationSettingsService(IDbContextFactory<DeyeSolarDbCon
             [SolarSalesOptions.Section] = draft.Site.SolarSales,
             [PollingOptions.Section] = draft.Polling, [DisplayOptions.Section] = draft.Display
         };
-        if (draft.Site.GridPurchase is not null) sections[GridPurchaseOptions.Section] = draft.Site.GridPurchase;
+        if (draft.Site.GridPurchase is not null) sections[GridPurchaseOptions.Section] = SiteSettingsService.PurchasePatch(draft.Site.GridPurchase);
         await AppSettingsService.ApplySectionsAsync(db, sections, ct);
         await security.EnsureAsync(InstallationPermission.ManageSettings, ct);
         await db.SaveChangesAsync(ct);

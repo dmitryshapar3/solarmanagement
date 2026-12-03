@@ -60,6 +60,8 @@ public sealed class SiteSettingsService(IAppSettingsReader settings, IAppSetting
             solar.Roof1Tilt, solar.Roof2Tilt, solar.Roof1Azimuth, solar.Roof2Azimuth);
         if (!geometry.IsValid || geometry.TotalKwp > 10000) return false;
         if (!TryValidatePanelLayout(solar, out message)) return false;
+        if (draft.GridPurchase is { } reporting && !reporting.HasValidReportingMonthStartDay())
+        { message = "Choose a reporting month start day between 1 and 31."; return false; }
         if (draft.GridPurchase is { } purchase && !purchase.IsValid())
         { message = "Enter valid nonnegative electricity purchase rates, or leave them blank."; return false; }
         if (!DateOnly.TryParseExact(sales.ContractStartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
@@ -108,9 +110,22 @@ public sealed class SiteSettingsService(IAppSettingsReader settings, IAppSetting
             [SolarEstimateOptions.Section] = SolarPatch(suppliedSolar, selectedSn),
             [SolarSalesOptions.Section] = new AppSettingsPatch(salesPatch)
         };
-        if (draft.GridPurchase is not null) sections[GridPurchaseOptions.Section] = draft.GridPurchase;
+        if (draft.GridPurchase is not null) sections[GridPurchaseOptions.Section] = PurchasePatch(draft.GridPurchase);
         await writer.SaveSectionsAsync(sections);
     }
+    internal static AppSettingsPatch PurchasePatch(GridPurchaseOptions purchase)
+    {
+        var values = new Dictionary<string, object?>
+        {
+            [nameof(GridPurchaseOptions.MonthlyFeePln)] = purchase.MonthlyFeePln,
+            [nameof(GridPurchaseOptions.PricePlnPerKwh)] = purchase.PricePlnPerKwh
+        };
+        // Older versions send only the two rates. Their saves must not reset the shared report calendar.
+        if (purchase.ReportingMonthStartDay is { } day)
+            values[nameof(GridPurchaseOptions.ReportingMonthStartDay)] = day;
+        return new AppSettingsPatch(values);
+    }
+
     internal static AppSettingsPatch SolarPatch(SolarSiteSettings solar, string selectedKey)
     {
         var values = new Dictionary<string, object?>

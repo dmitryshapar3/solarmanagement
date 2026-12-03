@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "Positive export without complete prices is excluded from the value estimate.",
   "Some completed hours are missing prices in SmartSolar.": "Some completed hours are missing prices in SmartSolar.",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.",
-  "A partial balance includes only hours with readings and a known export value.": "A partial balance includes only hours with readings and a known export value.",
   "Add purchase rates to estimate your net cost.": "Add purchase rates to estimate your net cost.",
   "Covered hours only": "Covered hours only",
   "Electricity purchase rates": "Electricity purchase rates",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.",
   "Monthly fixed fees, gross": "Monthly fixed fees, gross",
   "Purchase cost": "Purchase cost",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.",
   "Purchased from grid": "Purchased from grid",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.",
-  "Today’s energy balance": "Today’s energy balance"
+  "Today’s energy balance": "Today’s energy balance",
+  "Reporting month start day": "Reporting month start day",
+  "Choose a reporting month start day between 1 and 31.": "Choose a reporting month start day between 1 and 31.",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.",
+  "Daily share posts at local midnight.": "Daily share posts at local midnight.",
+  "Fixed fees accrued; energy includes covered hours only.": "Fixed fees accrued; energy includes covered hours only."
 }

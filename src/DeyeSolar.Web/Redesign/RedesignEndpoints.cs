@@ -1,9 +1,12 @@
 using System.Globalization;
 using DeyeSolar.Domain.Models;
+using DeyeSolar.Domain.Options;
 using DeyeSolar.Web.Api;
 using DeyeSolar.Web.Auth;
 using DeyeSolar.Web.Operations;
 using DeyeSolar.Web.Services;
+using DeyeSolar.Web.Shared;
+using Microsoft.Extensions.Options;
 
 namespace DeyeSolar.Web.Redesign;
 
@@ -111,16 +114,7 @@ public static class RedesignEndpoints
         });
         api.MapGet("/sales.csv", async (HttpContext context, IExportSalesService service, CancellationToken ct) =>
         {
-            var query = context.Request.Query;
-            if (!Enum.TryParse<ExportSalesPeriod>(query["period"], true, out var period) || !Enum.IsDefined(period))
-                throw new ArgumentException("Choose a valid sales period and date.");
-            var date = ParseDate(query["date"]);
-            var from = query.ContainsKey("from") ? ParseDate(query["from"]) : (DateOnly?)null;
-            var through = query.ContainsKey("through") ? ParseDate(query["through"]) : (DateOnly?)null;
-            var request = new ExportSalesRequest(period, date, from, through)
-            {
-                AllowFuture = string.Equals(query["includeUpcoming"], "true", StringComparison.OrdinalIgnoreCase)
-            };
+            var request = ExportSalesApi.ParseRequest(context);
             var data = await service.ReadDetailsAsync(request, ct);
             return new CsvDownload("sales.csv", async (writer, token) =>
             {
@@ -133,16 +127,25 @@ public static class RedesignEndpoints
                 }
             });
         });
+        api.MapGet("/energy/balance", async (HttpContext context, [Microsoft.AspNetCore.Mvc.FromServices] EnergyBalanceService service,
+            [Microsoft.AspNetCore.Mvc.FromServices] Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> settings,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            var data = await service.ReadAsync(ParseBalanceRequest(context, settings.CurrentValue.TimeZoneId, clock), ct);
+            context.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new
+            {
+                Sales = new { data.Sales.Start, data.Sales.End, data.Sales.Today, data.Sales.TimeZoneId, data.Sales.ContractStartDate,
+                    data.Sales.DataError, data.Sales.PriceError, data.Sales.UpdatedAt },
+                data.Tariff, data.Buckets, data.Total, data.Configured
+            });
+        }).WithMetadata(new InstallationPermissionMetadata(InstallationPermission.Read));
+
         api.MapGet("/energy/balance.csv", async (HttpContext context, [Microsoft.AspNetCore.Mvc.FromServices] EnergyBalanceService service,
             [Microsoft.AspNetCore.Mvc.FromServices] Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> settings,
             TimeProvider clock, CancellationToken ct) =>
         {
-            var query = context.Request.Query;
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),
-                TimeZoneInfo.FindSystemTimeZoneById(settings.CurrentValue.TimeZoneId)).DateTime);
-            if (!DeyeSolar.Web.Shared.EnergyPeriodSelection.TryParse(query["period"], query["date"], query["from"], query["through"],
-                today, out var selection)) throw new ArgumentException("Choose a valid calendar period of at most 366 days.");
-            var data = await service.ReadAsync(selection.ToSalesRequest(), ct);
+            var data = await service.ReadAsync(ParseBalanceRequest(context, settings.CurrentValue.TimeZoneId, clock), ct);
             var zone = TimeZoneInfo.FindSystemTimeZoneById(data.Sales.TimeZoneId);
             return new CsvDownload("energy-balance.csv", async (writer, token) =>
             {
@@ -165,6 +168,18 @@ public static class RedesignEndpoints
         api.MapPut("/settings/installation", async (InstallationSettingsChange request, [Microsoft.AspNetCore.Mvc.FromServices] InstallationSettingsService service, CancellationToken ct) =>
             Results.Ok(await service.SaveAsync(request, ct)))
             .WithMetadata(new InstallationPermissionMetadata(InstallationPermission.ManageSettings));
+    }
+
+    internal static ExportSalesRequest ParseBalanceRequest(HttpContext context, string timeZoneId, TimeProvider clock)
+    {
+        var query = context.Request.Query;
+        string? Value(string key) => query.ContainsKey(key) ? query[key].ToString() : null;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        var reporting = context.RequestServices.GetService<IOptionsMonitor<GridPurchaseOptions>>()?.CurrentValue;
+        if (!EnergyPeriodSelection.TryParse(Value("period"), Value("date"), Value("from"), Value("through") ?? Value("to"),
+            today, out var selection, reporting?.GetReportingMonthStartDay() ?? 1))
+            throw new ArgumentException("Choose a valid calendar period of at most 366 days.");
+        return selection.ToSalesRequest();
     }
 
     internal static ProductionRequest ParseProductionRequest(HttpContext context)

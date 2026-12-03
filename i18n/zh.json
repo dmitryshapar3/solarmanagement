@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "缺少完整价格的正值上网电量不计入金额估算。",
   "Some completed hours are missing prices in SmartSolar.": "SmartSolar 中部分已结束小时缺少价格。",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar 中部分已结束小时缺少价格，无法计算这些小时正值上网电量的金额。",
-  "A partial balance includes only hours with readings and a known export value.": "部分结算仅包含有读数且上网电价已知的时段。",
   "Add purchase rates to estimate your net cost.": "请输入购电费率以估算净成本。",
   "Covered hours only": "仅含有数据的时段",
   "Electricity purchase rates": "购电费率",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "按用量计收的配电费计入每千瓦时电价，而非月费。未知费率请留空。",
   "Monthly fixed fees, gross": "每月固定费用（含税）",
   "Purchase cost": "购电成本",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "上网合约生效后，购电成本按每小时净购电量计算。每月固定费用按本地日历天数分摊。",
   "Purchased from grid": "从电网购电",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "这是根据逆变器数据做出的估算，不是应付金额。供应商将产消者抵扣额用于符合条件的电能费用，而非配电费或固定费用。",
-  "Today’s energy balance": "今日电费结算"
+  "Today’s energy balance": "今日电费结算",
+  "Reporting month start day": "报表月起始日",
+  "Choose a reporting month start day between 1 and 31.": "请选择 1 到 31 日作为报表月的起始日。",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "发电、售电和收支的报表月从这一天开始。天数较少的月份按最后一天计算。",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "部分收支包含已计入的全部固定费用，以及有读数且售电价值已知的时段。",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "售电合同生效后，购电按每小时净输入计算。每月固定费用按日历日均分，每日全额在当地午夜计入。",
+  "Daily share posts at local midnight.": "每日份额在当地午夜计入。",
+  "Fixed fees accrued; energy includes covered hours only.": "固定费用已计入；电量仅包含有数据的时段。"
 }

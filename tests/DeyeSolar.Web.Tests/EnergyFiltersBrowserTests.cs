@@ -158,6 +158,17 @@ public sealed class EnergyFiltersBrowserTests
         await Assertions.Expect(page.GetByRole(AriaRole.Img, new() { Name = "Estimated net cost", Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
         Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+
+        await renders.RunAsync(() => page.GotoAsync(app.Address + "/settings"), requireNewCircuit: true);
+        var reporting = page.GetByLabel("Reporting month start day", new() { Exact = true });
+        await Assertions.Expect(reporting).ToHaveValueAsync("1");
+        await renders.RunAsync(() => reporting.FillAsync("15"));
+        await renders.RunAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Save changes", Exact = true }).ClickAsync());
+        await Assertions.Expect(page.GetByText("Installation settings saved.", new() { Exact = true })).ToBeVisibleAsync();
+        await renders.RunAsync(() => page.ReloadAsync(), requireNewCircuit: true);
+        await Assertions.Expect(reporting).ToHaveValueAsync("15");
+        await Assertions.Expect(monthly).ToHaveValueAsync("31");
+        await Assertions.Expect(variable).ToHaveValueAsync("1.234567");
     }
 
     private sealed class BlazorRenderObserver

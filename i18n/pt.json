@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "A exportação positiva sem todos os preços fica excluída da estimativa de valor.",
   "Some completed hours are missing prices in SmartSolar.": "Faltam preços na SmartSolar para algumas horas concluídas.",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Faltam preços na SmartSolar para algumas horas concluídas. Não é possível calcular o valor da exportação positiva nessas horas.",
-  "A partial balance includes only hours with readings and a known export value.": "O saldo parcial inclui apenas horas com leituras e valor de exportação conhecido.",
   "Add purchase rates to estimate your net cost.": "Introduza as tarifas de compra para estimar o custo líquido.",
   "Covered hours only": "Só horas com dados",
   "Electricity purchase rates": "Tarifas de compra de eletricidade",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Inclua os encargos variáveis de distribuição no preço por kWh, não na mensalidade. Deixe em branco as tarifas desconhecidas.",
   "Monthly fixed fees, gross": "Encargos fixos mensais, com impostos",
   "Purchase cost": "Custo de compra",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Após o início do contrato de exportação, o custo usa a importação líquida por hora. Os encargos mensais são rateados por dia civil local.",
   "Purchased from grid": "Comprado à rede",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "É uma estimativa do inversor, não o montante a pagar. O fornecedor usa o crédito do prossumidor em encargos de energia elegíveis, não na distribuição ou nos encargos fixos.",
-  "Today’s energy balance": "Balanço energético de hoje"
+  "Today’s energy balance": "Balanço energético de hoje",
+  "Reporting month start day": "Dia de início do mês de apuramento",
+  "Choose a reporting month start day between 1 and 31.": "Escolhe um dia entre 1 e 31 para iniciar o mês de apuramento.",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "O mês de apuramento começa nesse dia em Produção, Exportação e Balanço. Os meses mais curtos usam o último dia.",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "O balanço parcial inclui todos os encargos fixos acumulados e apenas as horas com medições e valor de exportação conhecido.",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Após o início do contrato, o custo baseia-se na importação líquida horária. O encargo fixo mensal divide-se igualmente pelos dias de calendário, com a parte diária completa lançada à meia-noite local.",
+  "Daily share posts at local midnight.": "A parte diária é lançada à meia-noite local.",
+  "Fixed fees accrued; energy includes covered hours only.": "Encargos fixos lançados; energia apenas nas horas com dados."
 }
