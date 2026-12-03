@@ -43,9 +43,10 @@
     private DateTime? _from, _through;
     private EnergyPeriodSelection? _previous;
     private string? _error;
-    private string WindowLabel => Selection.Period == EnergyPeriod.CalendarMonth ? Selection.Date.ToString("MMMM yyyy", T.Culture)
-        : Selection.FirstDate == Selection.LastDate ? Selection.FirstDate.ToString("d MMM yyyy", T.Culture)
-        : Selection.FirstDate.ToString("d MMM yyyy", T.Culture) + " – " + Selection.LastDate.ToString("d MMM yyyy", T.Culture);
+    private string DateRangeLabel => Selection.FirstDate == Selection.LastDate ? Selection.FirstDate.ToString("d MMM yyyy", T.Culture)
+        : Selection.FirstDate.ToString("d MMM yyyy", T.Culture) + " - " + Selection.LastDate.ToString("d MMM yyyy", T.Culture);
+    private string WindowLabel => Selection.Period != EnergyPeriod.CalendarMonth ? DateRangeLabel
+        : Selection.Date.ToString("MMMM yyyy", T.Culture) + (Selection.ReportingMonthStartDay == 1 ? "" : ": " + DateRangeLabel);
     protected override void OnParametersSet()
     {
         if (_previous == Selection) return;
@@ -53,11 +54,11 @@
     }
     private Task Choose(EnergyPeriodSelection value)
     {
+        value = value with { ReportingMonthStartDay = Selection.ReportingMonthStartDay };
         if (!value.IsValid(Today)) { _error = "Choose a valid period of at most 366 days."; return Task.CompletedTask; }
         _error = null; return SelectionChanged.InvokeAsync(value);
     }
-    private Task ChangePeriod(EnergyPeriod period) => Choose(period == EnergyPeriod.Custom
-        ? new(period, Selection.FirstDate, Selection.FirstDate, Selection.LastDate) : new(period, Selection.Date));
+    private Task ChangePeriod(EnergyPeriod period) => Choose(Selection.SelectPeriod(period, Today));
     private bool CanMove(int direction) { try { return Selection.Move(direction).IsValid(Today); } catch (ArgumentOutOfRangeException) { return false; } }
     private Task Move(int direction) => CanMove(direction) ? Choose(Selection.Move(direction)) : Task.CompletedTask;
     private Task DateChanged(ChangeEventArgs e)

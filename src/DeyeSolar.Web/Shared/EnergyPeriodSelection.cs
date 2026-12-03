@@ -1,4 +1,5 @@
 using System.Globalization;
+using DeyeSolar.Domain.Services;
 using DeyeSolar.Web.Redesign;
 using DeyeSolar.Web.Services;
 
@@ -6,21 +7,22 @@ namespace DeyeSolar.Web.Shared;
 
 public enum EnergyPeriod { Day, Week, RollingMonth, CalendarMonth, Custom }
 
-/// <summary>The same inclusive, local-calendar window is used by both Energy tabs.</summary>
+/// <summary>The same inclusive, local-calendar window is used by all Energy tabs.</summary>
 public sealed record EnergyPeriodSelection(EnergyPeriod Period, DateOnly Date, DateOnly? From = null, DateOnly? Through = null)
 {
     public static readonly DateOnly MinimumDate = new(2000, 1, 1);
+    public int ReportingMonthStartDay { get; init; } = 1;
     public DateOnly FirstDate => Period switch
     {
         EnergyPeriod.Week => Date.AddDays(-6),
         EnergyPeriod.RollingMonth => Date.AddDays(-29),
-        EnergyPeriod.CalendarMonth => new(Date.Year, Date.Month, 1),
+        EnergyPeriod.CalendarMonth => ReportingMonthRange.ForAnchor(Date, ReportingMonthStartDay).First,
         EnergyPeriod.Custom => From ?? Date,
         _ => Date
     };
     public DateOnly LastDate => Period switch
     {
-        EnergyPeriod.CalendarMonth => new(Date.Year, Date.Month, DateTime.DaysInMonth(Date.Year, Date.Month)),
+        EnergyPeriod.CalendarMonth => ReportingMonthRange.ForAnchor(Date, ReportingMonthStartDay).Last,
         EnergyPeriod.Custom => Through ?? Date,
         _ => Date
     };
@@ -51,10 +53,29 @@ public sealed record EnergyPeriodSelection(EnergyPeriod Period, DateOnly Date, D
             Through = LastDate.AddDays(direction * (LastDate.DayNumber - FirstDate.DayNumber + 1)) },
         _ => this with { Date = Date.AddDays(direction * (Period == EnergyPeriod.Week ? 7 : Period == EnergyPeriod.RollingMonth ? 30 : 1)) }
     };
+    public EnergyPeriodSelection SelectPeriod(EnergyPeriod period, DateOnly today)
+    {
+        if (period == Period) return this;
+        if (period == EnergyPeriod.Custom)
+            return new(period, FirstDate, FirstDate, LastDate) { ReportingMonthStartDay = ReportingMonthStartDay };
+        var date = Period == EnergyPeriod.CalendarMonth
+            ? (today >= FirstDate && today <= LastDate ? today : FirstDate)
+            : Date;
+        if (period == EnergyPeriod.CalendarMonth)
+            date = ReportingMonthRange.AnchorContaining(date, ReportingMonthStartDay);
+        return new(period, date) { ReportingMonthStartDay = ReportingMonthStartDay };
+    }
+
+    public EnergyPeriodSelection AtCurrentDate(DateOnly today) => Period switch
+    {
+        EnergyPeriod.CalendarMonth => this with { Date = ReportingMonthRange.AnchorContaining(today, ReportingMonthStartDay) },
+        EnergyPeriod.Day => this with { Date = today },
+        _ => this
+    };
     public bool IsValid(DateOnly today) => Enum.IsDefined(Period) && FirstDate >= MinimumDate
         && LastDate >= FirstDate && LastDate.DayNumber - FirstDate.DayNumber <= 365 && LastDate <= today.AddDays(366);
 
-    public static bool TryParse(string? period, string? date, string? from, string? through, DateOnly today, out EnergyPeriodSelection selection)
+    public static bool TryParse(string? period, string? date, string? from, string? through, DateOnly today, out EnergyPeriodSelection selection, int reportingMonthStartDay = 1)
     {
         selection = new(EnergyPeriod.Day, today);
         var selected = today;
@@ -77,7 +98,12 @@ public sealed record EnergyPeriodSelection(EnergyPeriod Period, DateOnly Date, D
             selection = new(mode, first, first, last);
         }
         else selection = new(mode, selected);
-        try { return selection.IsValid(today); }
+        try
+        {
+            selection = selection with { ReportingMonthStartDay = reportingMonthStartDay };
+            if (mode == EnergyPeriod.CalendarMonth && date is null) selection = selection.AtCurrentDate(today);
+            return selection.IsValid(today);
+        }
         catch (ArgumentOutOfRangeException) { return false; }
     }
     public static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

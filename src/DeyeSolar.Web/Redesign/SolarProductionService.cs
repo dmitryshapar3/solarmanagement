@@ -33,7 +33,8 @@ public sealed record ProductionViewDto(DateTimeOffset Start, DateTimeOffset End,
 
 public sealed class SolarProductionService(ISolarDayForecastSource forecasts, ISolarHistoryStore store,
     IOptionsMonitor<SolarEstimateOptions> options, IOptionsMonitor<InverterConnectionOptions> inverter,
-    TimeProvider clock, ILogger<SolarProductionService> logger)
+    TimeProvider clock, ILogger<SolarProductionService> logger,
+    IOptionsMonitor<GridPurchaseOptions>? reporting = null)
 {
     private static readonly TimeSpan IntegrationMargin = TimeSpan.FromMinutes(10);
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -49,7 +50,7 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
         var config = options.CurrentValue;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(config.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-        var (firstDate, selected) = Dates(request, today);
+        var (firstDate, selected) = Dates(request, today, reporting?.CurrentValue.GetReportingMonthStartDay() ?? 1);
         DateTimeOffset Boundary(DateOnly local) => new(TimeZoneInfo.ConvertTimeToUtc(local.ToDateTime(TimeOnly.MinValue), zone), TimeSpan.Zero);
         var start = Boundary(firstDate);
         var end = Boundary(selected.AddDays(1));
@@ -202,7 +203,7 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
         return (result, incomplete);
     }
 
-    internal static (DateOnly First, DateOnly Last) Dates(ProductionRequest request, DateOnly today)
+    internal static (DateOnly First, DateOnly Last) Dates(ProductionRequest request, DateOnly today, int reportingMonthStartDay = 1)
     {
         var selected = request.Date ?? today;
         var dates = request.Period switch
@@ -210,8 +211,8 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
             SolarHistoryPeriod.Today => (selected, selected),
             SolarHistoryPeriod.Week => (selected.AddDays(-6), selected),
             SolarHistoryPeriod.Month => (selected.AddDays(-29), selected),
-            SolarHistoryPeriod.CalendarMonth => (new DateOnly(selected.Year, selected.Month, 1),
-                new DateOnly(selected.Year, selected.Month, DateTime.DaysInMonth(selected.Year, selected.Month))),
+            SolarHistoryPeriod.CalendarMonth => ReportingMonthRange.ForAnchor(
+                request.Date ?? ReportingMonthRange.AnchorContaining(today, reportingMonthStartDay), reportingMonthStartDay),
             SolarHistoryPeriod.Custom when request.From.HasValue && request.Through.HasValue => (request.From.Value, request.Through.Value),
             _ => throw new ArgumentException("Choose a valid generation period and date.")
         };

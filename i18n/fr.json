@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "Les injections positives sans prix complets sont exclues de l’estimation de la valeur.",
   "Some completed hours are missing prices in SmartSolar.": "Il manque des prix dans SmartSolar pour certaines heures terminées.",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Il manque des prix dans SmartSolar pour certaines heures terminées. Les injections positives de ces heures ne peuvent pas être valorisées.",
-  "A partial balance includes only hours with readings and a known export value.": "Le bilan partiel ne retient que les heures avec relevés et valeur d’export connue.",
   "Add purchase rates to estimate your net cost.": "Renseignez les tarifs d’achat pour estimer le coût net.",
   "Covered hours only": "Heures documentées uniquement",
   "Electricity purchase rates": "Tarifs d’achat d’électricité",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Incluez les frais de distribution variables dans le prix par kWh, pas dans les frais mensuels. Laissez les tarifs inconnus vides.",
   "Monthly fixed fees, gross": "Frais fixes mensuels, TTC",
   "Purchase cost": "Coût d’achat",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Après le début du contrat d’export, le coût d’achat utilise l’import net horaire. Les frais fixes mensuels sont répartis par jour civil local.",
   "Purchased from grid": "Acheté au réseau",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Cette estimation utilise l’onduleur, ce n’est pas le montant dû. Le fournisseur impute le crédit prosommateur aux frais d’énergie admissibles, pas aux frais fixes ou de distribution.",
-  "Today’s energy balance": "Bilan énergétique du jour"
+  "Today’s energy balance": "Bilan énergétique du jour",
+  "Reporting month start day": "Jour de début du mois de facturation",
+  "Choose a reporting month start day between 1 and 31.": "Choisissez un jour entre 1 et 31 pour le début du mois de facturation.",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "Le mois de facturation débute ce jour pour la production, l’injection et le bilan. Les mois plus courts utilisent leur dernier jour.",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "Le bilan partiel inclut tous les frais fixes dus et seulement les heures mesurées dont la valeur d’injection est connue.",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Après le début du contrat, le coût utilise le prélèvement net horaire. Les frais fixes mensuels sont répartis à parts égales entre les jours calendaires et la part quotidienne entière est comptabilisée à minuit, heure locale.",
+  "Daily share posts at local midnight.": "La part quotidienne est comptabilisée à minuit, heure locale.",
+  "Fixed fees accrued; energy includes covered hours only.": "Frais fixes comptabilisés ; énergie limitée aux heures avec données."
 }

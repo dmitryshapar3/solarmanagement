@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "Positieve teruglevering zonder volledige prijsgegevens telt niet mee in de geschatte waarde.",
   "Some completed hours are missing prices in SmartSolar.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren.",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren. De waarde van positieve teruglevering in die uren kan niet worden berekend.",
-  "A partial balance includes only hours with readings and a known export value.": "Een gedeeltelijk saldo telt alleen uren met metingen en een bekende terugleverwaarde mee.",
   "Add purchase rates to estimate your net cost.": "Voer inkooptarieven in om de nettokosten te schatten.",
   "Covered hours only": "Alleen uren met gegevens",
   "Electricity purchase rates": "Inkooptarieven voor stroom",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Neem verbruiksafhankelijke distributiekosten op in de prijs per kWh, niet in de maandkosten. Laat onbekende tarieven leeg.",
   "Monthly fixed fees, gross": "Vaste maandkosten, inclusief btw",
   "Purchase cost": "Inkoopkosten",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Na ingang van het teruglevercontract telt de nettoafname per uur. Maandelijkse vaste kosten worden verdeeld over lokale kalenderdagen.",
   "Purchased from grid": "Van het net gekocht",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Dit is een schatting met omvormergegevens, niet het te betalen bedrag. De leverancier gebruikt het prosumententegoed voor in aanmerking komende energiekosten, niet voor distributie of vaste kosten.",
-  "Today’s energy balance": "Energiebalans van vandaag"
+  "Today’s energy balance": "Energiebalans van vandaag",
+  "Reporting month start day": "Begindag rapportagemaand",
+  "Choose a reporting month start day between 1 and 31.": "Kies een dag van 1 tot 31 voor het begin van de rapportagemaand.",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "Op deze dag begint de rapportagemaand voor productie, teruglevering en balans. Kortere maanden gebruiken hun laatste dag.",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "De gedeeltelijke balans omvat alle opgebouwde vaste kosten en alleen uren met metingen en een bekende terugleverwaarde.",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Na het begin van het teruglevercontract tellen nettoafnames per uur. De maandelijkse vaste kosten worden gelijk verdeeld per kalenderdag; het hele dagbedrag wordt om lokale middernacht geboekt.",
+  "Daily share posts at local midnight.": "Het dagbedrag wordt om lokale middernacht geboekt.",
+  "Fixed fees accrued; energy includes covered hours only.": "Vaste kosten geboekt; energie alleen voor uren met gegevens."
 }

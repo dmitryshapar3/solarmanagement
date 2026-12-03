@@ -1,21 +1,23 @@
 using DeyeSolar.Domain.Options;
+using DeyeSolar.Domain.Services;
 
 namespace DeyeSolar.Web.Services;
 
 internal static class ExportSalesRange
 {
     internal static (DateTimeOffset Start, DateTimeOffset End, DateTimeOffset DataStart, DateTimeOffset DataEnd,
-        DateOnly Today) Create(ExportSalesRequest request, SolarSalesOptions options, DateTimeOffset now, bool includePreContractGrid = false)
+        DateOnly Today) Create(ExportSalesRequest request, SolarSalesOptions options, DateTimeOffset now, bool includePreContractGrid = false, int reportingMonthStartDay = 1)
     {
         options.Validate();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(options.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        var month = request.Period == ExportSalesPeriod.Month ? ReportingMonthRange.ForAnchor(request.Date, reportingMonthStartDay) : default;
         var from = request.Period switch
         {
             ExportSalesPeriod.Day => request.Date,
             ExportSalesPeriod.Week => request.Date.AddDays(-6),
             ExportSalesPeriod.RollingMonth => request.Date.AddDays(-29),
-            ExportSalesPeriod.Month => new DateOnly(request.Date.Year, request.Date.Month, 1),
+            ExportSalesPeriod.Month => month.First,
             ExportSalesPeriod.Year => new DateOnly(request.Date.Year, 1, 1),
             ExportSalesPeriod.Custom => request.From ?? throw new ArgumentException("A custom period requires a start date."),
             _ => throw new ArgumentOutOfRangeException(nameof(request))
@@ -25,7 +27,7 @@ internal static class ExportSalesRange
             ExportSalesPeriod.Day => from.AddDays(1),
             ExportSalesPeriod.Week => from.AddDays(7),
             ExportSalesPeriod.RollingMonth => from.AddDays(30),
-            ExportSalesPeriod.Month => from.AddMonths(1),
+            ExportSalesPeriod.Month => month.Last.AddDays(1),
             ExportSalesPeriod.Year => from.AddYears(1),
             _ => (request.Through ?? throw new ArgumentException("A custom period requires an end date.")).AddDays(1)
         };

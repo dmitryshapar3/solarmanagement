@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using DeyeSolar.Domain.Options;
+using DeyeSolar.Domain.Services;
 using DeyeSolar.Web.Components.Ui;
+using DeyeSolar.Web.Redesign;
 using DeyeSolar.Web.Services;
 using DeyeSolar.Web.Shared;
 using Microsoft.AspNetCore.Components;
@@ -57,6 +60,68 @@ public class EnergyPeriodSelectionTests
         Assert.Equal(29, february.LastDate.DayNumber - february.FirstDate.DayNumber + 1);
         Assert.Equal(new DateOnly(2028, 3, 31), february.Move(1).LastDate);
         Assert.Equal(new DateOnly(2027, 2, 28), new EnergyPeriodSelection(EnergyPeriod.CalendarMonth, new(2027, 2, 1)).LastDate);
+    }
+
+    [Theory]
+    [InlineData("2028-01-08", 31, "2028-01-31", "2028-02-28", "2028-02-29", "2028-03-30")]
+    [InlineData("2027-01-08", 31, "2027-01-31", "2027-02-27", "2027-02-28", "2027-03-30")]
+    [InlineData("2026-12-01", 15, "2026-12-15", "2027-01-14", "2027-01-15", "2027-02-14")]
+    public void ClampedReportingStartsAreIndependentAndAdjacentAcrossShortMonthsAndYears(string anchor, int day,
+        string first, string last, string nextFirst, string nextLast)
+    {
+        var date = DateOnly.Parse(anchor);
+        var selected = new EnergyPeriodSelection(EnergyPeriod.CalendarMonth, date) { ReportingMonthStartDay = day };
+        var next = selected.Move(1);
+        Assert.Equal((DateOnly.Parse(first), DateOnly.Parse(last)), (selected.FirstDate, selected.LastDate));
+        Assert.Equal((DateOnly.Parse(nextFirst), DateOnly.Parse(nextLast)), (next.FirstDate, next.LastDate));
+        Assert.Equal(selected.LastDate.AddDays(1), next.FirstDate);
+        Assert.Equal(selected.FirstDate, next.Move(-1).FirstDate);
+        Assert.Equal(new DateOnly(date.Year, date.Month, 1), ReportingMonthRange.AnchorContaining(selected.LastDate, day));
+    }
+
+    [Fact]
+    public void MissingAnchorUsesTheReportContainingTodayButExplicitAnchorLabelsItsOwnMonth()
+    {
+        Assert.True(EnergyPeriodSelection.TryParse("month", null, null, null, Today, out var current, 15));
+        Assert.Equal(new DateOnly(2026, 9, 1), current.Date);
+        Assert.Equal(new DateOnly(2026, 9, 15), current.FirstDate);
+        Assert.Equal(new DateOnly(2026, 10, 14), current.LastDate);
+        Assert.Equal(current, new EnergyPeriodSelection(EnergyPeriod.Day, Today) { ReportingMonthStartDay = 15 }.SelectPeriod(EnergyPeriod.CalendarMonth, Today));
+        Assert.Equal(Today, current.SelectPeriod(EnergyPeriod.Day, Today).Date);
+        Assert.True(EnergyPeriodSelection.TryParse("month", "2026-10-08", null, null, Today, out var explicitAnchor, 15));
+        Assert.Equal(new DateOnly(2026, 10, 15), explicitAnchor.FirstDate);
+        Assert.Equal(new DateOnly(2026, 11, 14), explicitAnchor.LastDate);
+        Assert.Equal(explicitAnchor.FirstDate, current.Move(1).FirstDate);
+    }
+
+    [Fact]
+    public void AllThreeEnergyTabsShareTheSameReportDatesAcrossTheWarsawDstFallback()
+    {
+        var selected = new EnergyPeriodSelection(EnergyPeriod.CalendarMonth, Today) { ReportingMonthStartDay = 15 };
+        var links = new[] {"/energy", "/energy/export", "/energy/balance", "/api/energy/balance.csv"}
+            .Select(path => new Uri("https://local.invalid" + selected.Url(path)).Query).ToArray();
+        Assert.All(links, query => Assert.Equal(links[0], query));
+        Assert.Equal((selected.FirstDate, selected.LastDate), SolarProductionService.Dates(selected.ToProductionRequest(), Today, 15));
+        var sales = ExportSalesRange.Create(selected.ToSalesRequest(),
+            new SolarSalesOptions { ContractStartDate = new(2024, 1, 1) },
+            new(2026,10,8,12,0,0,TimeSpan.Zero), reportingMonthStartDay: 15);
+        Assert.Equal(new DateTimeOffset(2026,10,14,22,0,0,TimeSpan.Zero), sales.Start);
+        Assert.Equal(new DateTimeOffset(2026,11,14,23,0,0,TimeSpan.Zero), sales.End);
+        Assert.Equal(745, (sales.End - sales.Start).TotalHours);
+    }
+
+    [Theory]
+    [InlineData(EnergyPeriod.Day)]
+    [InlineData(EnergyPeriod.Week)]
+    [InlineData(EnergyPeriod.RollingMonth)]
+    [InlineData(EnergyPeriod.Custom)]
+    public void ReportingDayDoesNotAffectOtherDateFilters(EnergyPeriod period)
+    {
+        var selected = new EnergyPeriodSelection(period, Today, Today.AddDays(-4), Today.AddDays(3));
+        var changed = selected with { ReportingMonthStartDay = 31 };
+        Assert.Equal((selected.FirstDate, selected.LastDate, selected.Query), (changed.FirstDate, changed.LastDate, changed.Query));
+        Assert.Equal(selected.ToProductionRequest(), changed.ToProductionRequest());
+        Assert.Equal(selected.ToSalesRequest(), changed.ToSalesRequest());
     }
 
     [Theory]
@@ -164,6 +229,31 @@ public class EnergyPeriodSelectionTests
             Assert.Equal(Today, changed.FirstDate);
             Assert.Equal(Today.AddDays(days - 1), changed.LastDate);
         });
+    }
+
+    [Fact]
+    public async Task MonthButtonUsesContainingReportAndMonthLabelShowsItsExactDates()
+    {
+        await using var services = Services();
+        var logs = services.GetRequiredService<ILoggerFactory>();
+        await using var events = new EventRenderer(services, logs);
+        EnergyPeriodSelection? changed = null;
+        await events.Dispatcher.InvokeAsync(async () =>
+        {
+            var callback = EventCallback.Factory.Create<EnergyPeriodSelection>(new object(), (EnergyPeriodSelection value) => changed = value);
+            var root = await events.MountAsync(new EnergyPeriodSelection(EnergyPeriod.Day, Today) { ReportingMonthStartDay = 15 }, callback);
+            await events.ClickAsync(root, "Month");
+        });
+        Assert.NotNull(changed);
+        await using var htmlRenderer = new HtmlRenderer(services, logs);
+        var html = await htmlRenderer.Dispatcher.InvokeAsync(async () => WebUtility.HtmlDecode(
+            (await htmlRenderer.RenderComponentAsync<EnergyPeriodFilters>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { ["Selection"] = changed, ["Today"] = Today }))).ToHtmlString()));
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        var expectedLabel = changed.Date.ToString("MMMM yyyy", culture) + ": "
+            + changed.FirstDate.ToString("d MMM yyyy", culture) + " - " + changed.LastDate.ToString("d MMM yyyy", culture);
+        Assert.Contains(expectedLabel, html);
+        Assert.Contains("value=\"2026-09\"", html);
     }
 
     private static ServiceProvider Services()

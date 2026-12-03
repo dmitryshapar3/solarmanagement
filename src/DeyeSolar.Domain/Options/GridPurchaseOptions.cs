@@ -9,6 +9,11 @@ public sealed record GridPurchaseOptions
     public decimal? MonthlyFeePln { get; set; }
     public decimal? PricePlnPerKwh { get; set; }
 
+    // Nullable only for compatibility with callers which submit the two original fields.
+    public int? ReportingMonthStartDay { get; set; }
+    public int GetReportingMonthStartDay() => ReportingMonthStartDay is >= 1 and <= 31 ? ReportingMonthStartDay.Value : 1;
+    public bool HasValidReportingMonthStartDay() => ReportingMonthStartDay is null or (>= 1 and <= 31);
+
     public bool IsValid() => InRange(MonthlyFeePln, MaximumMonthlyFee, 2)
         && InRange(PricePlnPerKwh, MaximumUnitPrice, 6);
     public static bool InRange(decimal? value, decimal maximum, int precision)

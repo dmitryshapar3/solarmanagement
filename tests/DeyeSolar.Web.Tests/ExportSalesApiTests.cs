@@ -3,12 +3,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using DeyeSolar.Domain.Interfaces;
 using DeyeSolar.Domain.Models;
 using DeyeSolar.Domain.Options;
 using DeyeSolar.Web.Api;
 using DeyeSolar.Web.Data;
 using DeyeSolar.Web.Services;
+using DeyeSolar.Web.Redesign;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -314,6 +316,63 @@ public class ExportSalesApiTests
         await host.AssertStateUnchangedAsync(before);Assert.Equal(0,host.History.Calls);Assert.Equal(0,host.Prices.Calls);
     }
 
+    [SqlServerFact]
+    public async Task ReportingMonthJsonAndCsvAgreeAcrossProductionExportAndBalance()
+    {
+        await using var host = await SalesHost.StartAsync(reportingMonthStartDay: 30);
+        using var anonymous = await host.GetPathAsync("/api/energy/balance?period=month", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        const string explicitDate = "&date=2026-08-01";
+        var start = new DateTimeOffset(2026, 8, 29, 22, 0, 0, TimeSpan.Zero);
+        var end = new DateTimeOffset(2026, 9, 29, 22, 0, 0, TimeSpan.Zero);
+        foreach (var date in new[] { "", explicitDate })
+        {
+            using var production = await host.GetPathAsync("/api/solar/production?period=CalendarMonth" + date, AuthorizedIdentity);
+            Assert.Equal(HttpStatusCode.OK, production.StatusCode);
+            var productionData = Assert.IsType<ProductionViewDto>(await production.Content.ReadFromJsonAsync<ProductionViewDto>());
+            Assert.Equal((start, end), (productionData.Start, productionData.End));
+            Assert.Equal(new DateOnly(2026,8,30), productionData.FirstDate);
+            Assert.Equal(new DateOnly(2026,9,29), productionData.LastDate);
+            using var sales = await host.GetAsync("period=Month" + date, AuthorizedIdentity);
+            Assert.Equal(HttpStatusCode.OK, sales.StatusCode);
+            var exportData = Assert.IsType<ExportSalesResult>(await sales.Content.ReadFromJsonAsync<ExportSalesResult>());
+            Assert.Equal((start, end), (exportData.Start, exportData.End));
+            Assert.Equal(ExportSalesPeriod.Month, exportData.Request.Period);
+            using var balance = await host.GetPathAsync("/api/energy/balance?period=month" + date, AuthorizedIdentity);
+            Assert.Equal(HttpStatusCode.OK, balance.StatusCode);
+            Assert.True(balance.Headers.CacheControl?.NoStore);
+            using var balanceData = JsonDocument.Parse(await balance.Content.ReadAsStringAsync());
+            var metadata = balanceData.RootElement.GetProperty("sales");
+            Assert.Equal((start, end), (metadata.GetProperty("start").GetDateTimeOffset(), metadata.GetProperty("end").GetDateTimeOffset()));
+            Assert.False(metadata.TryGetProperty("hours", out _));
+            Assert.False(metadata.TryGetProperty("buckets", out _));
+            Assert.Equal(exportData.Buckets.Select(row => row.Start), balanceData.RootElement.GetProperty("buckets").EnumerateArray()
+                .Select(row => row.GetProperty("start").GetDateTimeOffset()));
+        }
+
+        static string[] Rows(string csv) => csv.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var (path, firstValue, lastValue) in new[]
+        {
+            ("/api/solar/production.csv?period=CalendarMonth", "08/30/2026", "09/29/2026"),
+            ("/api/energy/balance.csv?period=month", "2026-08-29T22:00:00", "2026-09-28T22:00:00"),
+        })
+        {
+            using var file = await host.GetPathAsync(path, AuthorizedIdentity);
+            Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+            var rows = Rows(await file.Content.ReadAsStringAsync());
+            Assert.Equal(32, rows.Length);
+            Assert.StartsWith("\"" + firstValue, rows[1]);
+            Assert.StartsWith("\"" + lastValue, rows[^1]);
+        }
+        using var exportCsv = await host.GetPathAsync("/api/sales.csv?period=Month", AuthorizedIdentity);
+        Assert.Equal(HttpStatusCode.OK, exportCsv.StatusCode);
+        // Sales CSV intentionally lists completed, contract-eligible hours, not the unmeasured report dates.
+        var exportRows = Rows(await exportCsv.Content.ReadAsStringAsync());
+        Assert.Equal(25, exportRows.Length);
+        Assert.StartsWith("\"2026-09-27T22:00:00", exportRows[1]);
+        Assert.StartsWith("\"2026-09-28T21:00:00", exportRows[^1]);
+    }
+
     private sealed class SalesHost(SqlServerTestDatabase database, WebApplication application, HttpClient client, CountingFactory factory,
         RejectingHistory history, RejectingPrices prices, FixedClock clock, int latestCurrentMinute) : IAsyncDisposable
     {
@@ -322,7 +381,7 @@ public class ExportSalesApiTests
         public RejectingPrices Prices { get; } = prices;
         public FixedClock Clock { get; } = clock;
 
-        public static async Task<SalesHost> StartAsync(int latestCurrentMinute = 10)
+        public static async Task<SalesHost> StartAsync(int latestCurrentMinute = 10, int reportingMonthStartDay = 1)
         {
             var database = await SqlServerTestDatabase.CreateAsync("ExportSalesHttpTests", SqlTestSchema.Model);
             var factory = new CountingFactory(database.Options);
@@ -354,6 +413,8 @@ public class ExportSalesApiTests
                 var clock = new FixedClock();
                 builder.Services.AddSingleton<TimeProvider>(clock);
                 builder.Services.AddSingleton<IOptionsMonitor<SolarSalesOptions>>(new FixedOptionsMonitor<SolarSalesOptions>(new()));
+                builder.Services.AddSingleton<IOptionsMonitor<GridPurchaseOptions>>(new FixedOptionsMonitor<GridPurchaseOptions>(new() { ReportingMonthStartDay = reportingMonthStartDay }));
+                builder.Services.AddSingleton<IOptionsMonitor<SolarEstimateOptions>>(new FixedOptionsMonitor<SolarEstimateOptions>(new() { TimeZoneId = "Europe/Warsaw", Roof1Kwp = 0, Roof2Kwp = 0 }));
                 builder.Services.AddSingleton<IOptionsMonitor<InverterConnectionOptions>>(new FixedOptionsMonitor<InverterConnectionOptions>(new() { DeviceKey = "selected" }));
                 builder.Services.AddSingleton<IExportReadingStore, ExportReadingStore>();
                 builder.Services.AddSingleton<IExportPriceStore, ExportPriceStore>();
@@ -362,6 +423,10 @@ public class ExportSalesApiTests
                 builder.Services.AddSingleton<IExportGridHistorySource>(history);
                 builder.Services.AddSingleton<IExportPriceSource>(prices);
                 builder.Services.AddSingleton<IExportSalesService, ExportSalesService>();
+                builder.Services.AddSingleton<EnergyBalanceService>();
+                builder.Services.AddSingleton<ISolarDayForecastSource, UnusedForecast>();
+                builder.Services.AddSingleton<ISolarHistoryStore, SolarHistoryStore>();
+                builder.Services.AddSingleton<SolarProductionService>();
                 application = builder.Build();
                 application.UseAuthentication();
                 application.UseAuthorization();
@@ -499,6 +564,11 @@ public class ExportSalesApiTests
         }
     }
 
+    private sealed class UnusedForecast : ISolarDayForecastSource
+    {
+        public Task<SolarDayForecast> ReadAsync(SolarEstimateOptions options, DateTimeOffset start, DateTimeOffset end,
+            DateOnly selectedDate, CancellationToken ct) => throw new InvalidOperationException("Weather must not run for an unconfigured solar fixture.");
+    }
     private sealed class FixedClock : TimeProvider
     {
         public DateTimeOffset Current { get; set; } = Now;

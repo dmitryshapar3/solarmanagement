@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "Положительный экспорт без полного набора цен не включается в оценку стоимости.",
   "Some completed hours are missing prices in SmartSolar.": "Для некоторых завершённых часов в SmartSolar нет цен.",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Для некоторых завершённых часов в SmartSolar нет цен. Стоимость положительного экспорта за эти часы рассчитать нельзя.",
-  "A partial balance includes only hours with readings and a known export value.": "Частичный баланс учитывает только часы с замерами и известной стоимостью отдачи.",
   "Add purchase rates to estimate your net cost.": "Укажи тариф покупки, чтобы рассчитать баланс.",
   "Covered hours only": "Только часы с данными",
   "Electricity purchase rates": "Тариф покупки электроэнергии",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Включи переменные платежи за распределение в цену за кВт·ч, а не в фиксированную часть. Неизвестные ставки оставь пустыми.",
   "Monthly fixed fees, gross": "Фиксированные платежи в месяц, с НДС",
   "Purchase cost": "Стоимость покупки",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "После начала договора на отдачу покупка считается после почасового взаимозачёта. Месячные фиксированные платежи распределяются по местным календарным дням.",
   "Purchased from grid": "Куплено из сети",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Это расчёт по инвертору, а не сумма к оплате. Поставщик списывает депозит только в счёт подходящих платежей за энергию, а не за распределение или фиксированные услуги.",
-  "Today’s energy balance": "Расчётный баланс сегодня"
+  "Today’s energy balance": "Расчётный баланс сегодня",
+  "Reporting month start day": "Начало отчётного месяца",
+  "Choose a reporting month start day between 1 and 31.": "Укажи число от 1 до 31 для начала отчётного месяца.",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "Это число начинает отчётный месяц в выработке, отдаче и балансе. В коротком месяце используется последний день.",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "В частичный баланс входят все начисленные фиксированные платежи и только часы с замерами и известной стоимостью отдачи.",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "После начала договора покупки считаются по почасовому сальдо. Месячная фиксированная плата делится поровну на календарные дни; вся дневная доля начисляется в местную полночь.",
+  "Daily share posts at local midnight.": "Вся доля за день начисляется в местную полночь.",
+  "Fixed fees accrued; energy includes covered hours only.": "Фикс начислен; энергия учтена только по часам с данными."
 }

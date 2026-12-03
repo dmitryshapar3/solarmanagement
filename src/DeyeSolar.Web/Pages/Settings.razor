@@ -38,7 +38,11 @@ else{<CascadingValue @key="_draftRevision" Value="@_form" IsFixed="true"><form @
             <UiOptionalMoney Id="purchase-unit-price" Label="@T["Fixed purchase price per kWh, gross"]" Unit="PLN/kWh"
                 Maximum="GridPurchaseOptions.MaximumUnitPrice" DecimalPlaces="6" Value="Purchase.PricePlnPerKwh"
                 ValueChanged="v=>SetPurchase(Purchase with { PricePlnPerKwh = v })" Disabled="@(!_canManage||_saving)" />
+            <UiNumber Label="@T["Reporting month start day"]" Value="@Purchase.GetReportingMonthStartDay()"
+                Min="1" Max="31" Integer="true"
+                ValueChanged="v=>SetPurchase(Purchase with { ReportingMonthStartDay = (int)v })" />
         </div>
+        <p class="field-hint">@T["The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day."]</p>
         <p class="field-hint">@T["Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank."]</p>
     </div>
 </UiCard>

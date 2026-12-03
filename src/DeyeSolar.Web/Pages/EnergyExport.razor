@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject TimeProvider Clock
 @inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> SalesOptions
+@inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.GridPurchaseOptions> ReportingOptions
 @implements IAsyncDisposable
 <PageTitle>@T["Export"] · SmartSolar</PageTitle><PageHeader Title="@T["Energy"]" Subtitle="@T["Your grid export and its estimated value"]"><UiButton Icon="download" Href="@CsvUrl">@T["Download CSV"]</UiButton></PageHeader>
 <EnergyTabs Selection="_window" />
@@ -38,11 +39,17 @@
      + (_request.Period==ExportSalesPeriod.Custom?"&from="+(_request.From is {} from?EnergyPeriodSelection.Iso(from):"")+"&through="+(_request.Through is {} through?EnergyPeriodSelection.Iso(through):""):"") + "&includeUpcoming=true";
  protected override Task OnParametersSetAsync()
  {
-     if(!EnergyPeriodSelection.TryParse(PeriodQuery,DateQuery,FromQuery,ThroughQuery ?? ToQuery,Today,out var window))
+     if(!EnergyPeriodSelection.TryParse(PeriodQuery,DateQuery,FromQuery,ThroughQuery ?? ToQuery,Today,out var window,ReportingOptions.CurrentValue.GetReportingMonthStartDay()))
      {_error="Choose a valid period of at most 366 days.";_data=null;return Task.CompletedTask;}
      _window=window;_request=window.ToSalesRequest();return Load(_request);
  }
- protected override void OnInitialized() => _queries.StartRefresh(Clock,TimeSpan.FromMinutes(5),()=>InvokeAsync(()=>_queries.IsLoading?Task.CompletedTask:Load(DateQuery is null&&_request.Period==ExportSalesPeriod.Day?_request with{Date=Today}:_request)));
+ protected override void OnInitialized() => _queries.StartRefresh(Clock,TimeSpan.FromMinutes(5),()=>InvokeAsync(()=>_queries.IsLoading?Task.CompletedTask:RefreshCurrentWindow()));
+ private Task RefreshCurrentWindow()
+ {
+     if(DateQuery is not null||_window.Period is not (EnergyPeriod.Day or EnergyPeriod.CalendarMonth))return Load(_request);
+     _window=(_window with{ReportingMonthStartDay=ReportingOptions.CurrentValue.GetReportingMonthStartDay()}).AtCurrentDate(Today);
+     return Load(_window.ToSalesRequest());
+ }
  private Task Load(ExportSalesRequest request) => _queries.RunAsync(ct=>Sales.ReadDetailsAsync(request,ct),started:()=>{_loading=true;_error=null;StateHasChanged();},received:data=>{var changed=_data?.Request!=data.Request;_data=data;_request=data.Request;if(DateQuery is null&&_window.Period==EnergyPeriod.Day)_window=_window with{Date=data.Request.Date};if(changed)_pinnedInterval=false;if(!_pinnedInterval)_selected=LatestInterval(data);else _selected=Math.Clamp(_selected,0,Math.Max(0,data.Buckets.Count-1));},failed:error=>_error=_data is null?error is ArgumentException?error.Message:"Export could not be loaded.":"Refresh failed. Showing previous data; values may be out of date.",finished:()=>{_loading=false;StateHasChanged();});
  private Task RecheckPrices() => _queries.RunAsync(ct=>Sales.RecheckPricesAsync(_request,ct),started:()=>{_loading=true;_error=null;StateHasChanged();},received:value=>_data=value,failed:_=>_error="Prices could not be checked. The saved estimates are retained.",finished:()=>{_loading=false;StateHasChanged();});
  private static int LatestInterval(ExportSalesResult data){var current=data.CurrentHour;var index=current is null?-1:data.Buckets.ToList().FindIndex(b=>current.Start>=b.Start&&current.Start<b.End);return index>=0?index:Math.Max(0,data.Buckets.ToList().FindLastIndex(b=>b.ExportKwh.HasValue));}

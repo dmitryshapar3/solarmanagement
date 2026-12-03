@@ -2697,7 +2697,6 @@
   "Positive export without complete prices is excluded from the value estimate.": "가격 정보가 완전하지 않은 양의 순송전량은 금액 추정에 포함되지 않습니다.",
   "Some completed hours are missing prices in SmartSolar.": "SmartSolar에 일부 종료된 시간의 가격 정보가 없습니다.",
   "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar에 일부 종료된 시간의 가격 정보가 없어 해당 시간의 양의 순송전량에 대한 금액을 계산할 수 없습니다.",
-  "A partial balance includes only hours with readings and a known export value.": "부분 잔액에는 측정값과 판매 금액이 확인된 시간만 포함됩니다.",
   "Add purchase rates to estimate your net cost.": "순비용을 추정하려면 전력 구매 요금을 입력하세요.",
   "Covered hours only": "데이터가 있는 시간만",
   "Electricity purchase rates": "전력 구매 요금",
@@ -2710,8 +2709,14 @@
   "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "사용량에 따른 배전 요금은 월 고정 요금이 아닌 kWh당 단가에 포함하세요. 알 수 없는 요금은 비워 두세요.",
   "Monthly fixed fees, gross": "월 고정 요금(세금 포함)",
   "Purchase cost": "구매 비용",
-  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "판매 계약이 시작되면 시간별 순구매량으로 비용을 계산합니다. 월 고정 요금은 현지 달력 일수에 따라 배분합니다.",
   "Purchased from grid": "전력망에서 구매",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "인버터 데이터에 따른 추정값이며 납부 금액이 아닙니다. 공급사는 프로슈머 크레딧을 해당 전력 요금에만 적용하고 배전 요금이나 고정 요금에는 적용하지 않습니다.",
-  "Today’s energy balance": "오늘의 전력 수지"
+  "Today’s energy balance": "오늘의 전력 수지",
+  "Reporting month start day": "보고 월 시작일",
+  "Choose a reporting month start day between 1 and 31.": "보고 월 시작일을 1일부터 31일 사이에서 선택하세요.",
+  "The reporting month starts on this day in Production, Export and Balance. Shorter months use their last day.": "발전, 송전 및 잔액의 보고 월이 이날 시작됩니다. 더 짧은 달은 마지막 날을 사용합니다.",
+  "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "부분 잔액에는 발생한 고정 요금 전액과 측정값 및 송전 금액이 확인된 시간의 에너지만 포함됩니다.",
+  "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "송전 계약이 시작되면 시간별 순수전량으로 계산합니다. 월 고정 요금은 달력의 날짜별로 균등 배분되며 일일 몫 전액이 현지 자정에 반영됩니다.",
+  "Daily share posts at local midnight.": "일일 몫은 현지 자정에 반영됩니다.",
+  "Fixed fees accrued; energy includes covered hours only.": "고정 요금은 반영됐으며 에너지는 데이터가 있는 시간만 포함됩니다."
 }

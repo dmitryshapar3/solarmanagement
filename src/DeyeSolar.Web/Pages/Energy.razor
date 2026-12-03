@@ -7,6 +7,7 @@
 @inject InverterDataSnapshot InverterSnapshot
 @inject Microsoft.Extensions.Options.IOptionsMonitor<SolarManagement.Inverters.Contracts.InverterConnectionOptions> InverterOptions
 @inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarEstimateOptions> SolarOptions
+@inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.GridPurchaseOptions> ReportingOptions
 @implements IAsyncDisposable
 <PageTitle>@T["Energy"] · SmartSolar</PageTitle><PageHeader Title="@T["Energy"]" Subtitle="@T["Production against the weather forecast"]"><UiButton Icon="download" Href="@CsvUrl">@T["Download CSV"]</UiButton>@if (_period != SolarHistoryPeriod.Today) { <UiButton Icon="download" Href="@(CsvUrl+"&granularity=hour")">@T["Download CSV"] · @T["Hourly"]</UiButton> }</PageHeader>
 <EnergyTabs Selection="_window" />
@@ -44,7 +45,7 @@ else { @for(var i=0;i<data.Days.Count;i++) { var index=i;var day=data.Days[i];<t
  private double? CurrentMean => _data?.CurrentHour is {CoveredSeconds:>0, ObservedEnergyKwh:{} energy} hour ? energy*3600/hour.CoveredSeconds : null;
  protected override Task OnParametersSetAsync()
  {
-     if(!EnergyPeriodSelection.TryParse(PeriodQuery, DateQuery, FromQuery, ThroughQuery ?? ToQuery, Today, out var window))
+     if(!EnergyPeriodSelection.TryParse(PeriodQuery, DateQuery, FromQuery, ThroughQuery ?? ToQuery, Today, out var window, ReportingOptions.CurrentValue.GetReportingMonthStartDay()))
      { _error = "Choose a valid period of at most 366 days."; _data = null; return Task.CompletedTask; }
      _window = window; return Load();
  }

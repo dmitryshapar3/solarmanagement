@@ -33,6 +33,7 @@ public static class EnergyBalanceCalculator
     public static EnergyBalanceResult Calculate(ExportSalesResult source, GridPurchaseOptions tariff)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(source.TimeZoneId);
+        var asOf = source.UpdatedAt ?? source.End;
         var completed = source.UpdatedAt is { } updated
             ? new DateTimeOffset(updated.UtcTicks - updated.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero)
             : source.End;
@@ -55,22 +56,10 @@ public static class EnergyBalanceCalculator
             var expected = 0;
             var observed = 0;
             var valued = 0;
-            decimal gross = 0, purchased = 0, sold = 0, fixedFees = 0, knownNet = 0;
+            decimal gross = 0, purchased = 0, sold = 0, knownVariableNet = 0;
             for (var at = start; at < until; at = at.AddHours(1))
             {
                 expected++;
-                // A fixed monthly fee is allocated equally by local date, then across that
-                // date's actual elapsed hours, so a 23/25-hour day still has one day's fee.
-                decimal? hourFee = null;
-                if (tariff.MonthlyFeePln is { } monthly)
-                {
-                    var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime);
-                    var next = Midnight(day.AddDays(1));
-                    var dayTicks = (next - Midnight(day)).Ticks;
-                    hourFee = monthly * TimeSpan.TicksPerHour
-                        / (DateTime.DaysInMonth(day.Year, day.Month) * (decimal)dayTicks);
-                    fixedFees += hourFee.Value;
-                }
                 if (!samples.TryGetValue(at, out var hour) || hour.ImportKwh is not { } incoming
                     || hour.ExportKwh is not { } outgoing) continue;
 
@@ -85,13 +74,23 @@ public static class EnergyBalanceCalculator
                 if (credit is not { } effectiveCredit) continue;
                 valued++;
                 sold += effectiveCredit;
-                if (tariff.PricePlnPerKwh is { } rate && hourFee is { } fee)
-                    knownNet += billable * rate + fee - effectiveCredit;
+                if (tariff.PricePlnPerKwh is { } rate)
+                    knownVariableNet += billable * rate - effectiveCredit;
+            }
+            // Post the whole calendar-day share in the local midnight bucket, even
+            // before a meter hour completes. Neither DST nor the report window moves it.
+            decimal? fees = null;
+            if (tariff.MonthlyFeePln is { } monthly)
+            {
+                if (expected > 0) fees = 0;
+                var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start, zone).DateTime);
+                for (var at = Midnight(day); at < end && at <= asOf; at = Midnight(day = day.AddDays(1)))
+                    if (at >= start) fees = (fees ?? 0) + monthly / DateTime.DaysInMonth(day.Year, day.Month);
             }
             return Make(start, end, expected, observed, valued, observed == 0 ? null : gross,
                 observed == 0 ? null : purchased, observed == 0 ? null : purchased * tariff.PricePlnPerKwh,
-                expected == 0 || !tariff.MonthlyFeePln.HasValue ? null : fixedFees, valued == 0 ? null : sold,
-                valued == 0 || !tariff.MonthlyFeePln.HasValue || !tariff.PricePlnPerKwh.HasValue ? null : knownNet);
+                fees, valued == 0 ? null : sold,
+                valued == 0 || !tariff.PricePlnPerKwh.HasValue ? null : knownVariableNet + fees);
         }
     }
 
@@ -102,9 +101,12 @@ public static class EnergyBalanceCalculator
             var values = buckets.Select(selector).Where(value => value.HasValue).ToArray();
             return values.Length == 0 ? null : values.Sum();
         }
+        var knownNet = Sum(row => row.KnownNetPln);
+        if (knownNet.HasValue)
+            knownNet += buckets.Where(row => !row.KnownNetPln.HasValue).Sum(row => row.FixedFeesPln ?? 0);
         return Make(start, end, buckets.Sum(row => row.ExpectedHours), buckets.Sum(row => row.MeasuredHours),
             buckets.Sum(row => row.ValuedHours), Sum(row => row.GrossImportKwh), Sum(row => row.PurchasedKwh),
-            Sum(row => row.PurchasePln), Sum(row => row.FixedFeesPln), Sum(row => row.ExportCreditPln), Sum(row => row.KnownNetPln));
+            Sum(row => row.PurchasePln), Sum(row => row.FixedFeesPln), Sum(row => row.ExportCreditPln), knownNet);
     }
 
     private static EnergyBalanceBucket Make(DateTimeOffset start, DateTimeOffset end, int expected, int observed,

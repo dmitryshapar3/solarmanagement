@@ -20,23 +20,23 @@ public sealed class EnergyBalanceTests
         Assert.Equal(2.6m, row.PurchasedKwh);
         Assert.Equal(5.2m, row.PurchasePln);
         Assert.Equal(2.46m, row.ExportCreditPln);
-        Assert.Equal(5.2m + 2m / 24m - 2.46m, row.NetPln!.Value, 12);
+        Assert.Equal(5.2m + 1m - 2.46m, row.NetPln!.Value, 12);
     }
 
     [Fact]
     public void MissingPriceAndDataAreNotZeroAndDoNotPolluteLikeForLikeSubtotal()
     {
         var row = EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(3),
-            [Hour(Start, 2, 0, 0), Hour(Start.AddHours(1), 0, 1, null)]), Tariff).Total;
+            [Hour(Start.AddHours(1), 2, 0, 0), Hour(Start.AddHours(2), 0, 1, null)]), Tariff).Total;
         Assert.True(row.IsPartial);
         Assert.Equal(3, row.ExpectedHours);
         Assert.Equal(2, row.MeasuredHours);
         Assert.Equal(1, row.ValuedHours);
         Assert.Equal(4m, row.PurchasePln);
         Assert.Equal(0m, row.ExportCreditPln);
-        Assert.Equal(3m / 24m, row.FixedFeesPln!.Value, 12);
+        Assert.Equal(1m, row.FixedFeesPln);
         Assert.Null(row.NetPln);
-        Assert.Equal(4m + 1m / 24m, row.KnownNetPln!.Value, 12);
+        Assert.Equal(5m, row.KnownNetPln);
     }
 
     [Fact]
@@ -75,6 +75,8 @@ public sealed class EnergyBalanceTests
         Assert.Equal(25, result.Total.ExpectedHours);
         Assert.Equal(25m, result.Total.PurchasedKwh);
         Assert.Equal(1m, result.Total.FixedFeesPln!.Value, 12);
+        Assert.Equal(1m, result.Buckets[0].FixedFeesPln);
+        Assert.All(result.Buckets.Skip(1), bucket => Assert.Equal(0m, bucket.FixedFeesPln));
         var repeated = result.Buckets.Where(bucket => TimeZoneInfo.ConvertTime(bucket.Start,
             TimeZoneInfo.FindSystemTimeZoneById(day.TimeZoneId)).Hour == 2).ToArray();
         Assert.Equal(2, repeated.Length);
@@ -82,14 +84,56 @@ public sealed class EnergyBalanceTests
     }
 
     [Fact]
-    public void FixedFeeUsesEachLocalMonthAndExcludesCurrentAndFutureHours()
+    public void FixedFeeUsesCalendarMonthsWithinAShiftedReportingWindow()
     {
         var first = new DateTimeOffset(2026, 10, 30, 23, 0, 0, TimeSpan.Zero);
-        var source = Source(first, first.AddDays(3), []) with
-        { TimeZoneId = "Europe/Warsaw", UpdatedAt = first.AddDays(1).AddHours(12).AddMinutes(59) };
+        var source = Source(first, first.AddDays(30), []) with
+        {
+            Request = new(ExportSalesPeriod.Month, new DateOnly(2026, 11, 1)),
+            TimeZoneId = "Europe/Warsaw", UpdatedAt = first.AddDays(1).AddHours(12).AddMinutes(59),
+            Buckets = Enumerable.Range(0, 30).Select(i => ExportSalesCalculator.Aggregate(first.AddDays(i), first.AddDays(i + 1), [])).ToArray()
+        };
         var row = EnergyBalanceCalculator.Calculate(source, Tariff).Total;
         Assert.Equal(36, row.ExpectedHours);
-        Assert.Equal(1m + 31m / 30m / 2m, row.FixedFeesPln!.Value, 12);
+        Assert.Equal(1m + 31m / 30m, row.FixedFeesPln!.Value, 12);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void FullFeePostsImmediatelyAtLocalMidnightWithoutReadings(int minutes)
+    {
+        var midnight = new DateTimeOffset(2026, 9, 30, 22, 0, 0, TimeSpan.Zero);
+        var source = Source(midnight, midnight.AddDays(1), []) with
+        { TimeZoneId = "Europe/Warsaw", UpdatedAt = midnight.AddMinutes(minutes) };
+        var result = EnergyBalanceCalculator.Calculate(source, Tariff);
+        Assert.Equal(0, result.Total.ExpectedHours);
+        Assert.Equal(1m, result.Total.FixedFeesPln);
+        Assert.Equal(1m, result.Buckets[0].FixedFeesPln);
+        Assert.All(result.Buckets.Skip(1), bucket => Assert.Null(bucket.FixedFeesPln));
+        Assert.Null(result.Total.NetPln);
+        Assert.Null(result.Total.KnownNetPln);
+        Assert.Null(EnergyBalanceCalculator.Calculate(source with { UpdatedAt = midnight.AddTicks(-1) }, Tariff).Total.FixedFeesPln);
+    }
+
+    [Fact]
+    public void SpringDstWeekPaysEachLocalDayOnceAndDoesNotBookFutureDays()
+    {
+        var start = new DateTimeOffset(2026, 3, 25, 23, 0, 0, TimeSpan.Zero);
+        DateTimeOffset Day(int day) => start.AddDays(day).AddHours(day > 3 ? -1 : 0);
+        var source = Source(start, Day(7), [Hour(Day(3).AddHours(1), 2, 0, 0)]) with
+        {
+            Request = new(ExportSalesPeriod.Week, new DateOnly(2026, 4, 1)),
+            TimeZoneId = "Europe/Warsaw", UpdatedAt = Day(5).AddMinutes(1),
+            Buckets = Enumerable.Range(0, 7).Select(i => ExportSalesCalculator.Aggregate(Day(i), Day(i + 1), [])).ToArray()
+        };
+        var result = EnergyBalanceCalculator.Calculate(source, Tariff);
+        Assert.Equal(23, result.Buckets[3].ExpectedHours);
+        Assert.Equal(1m, result.Buckets[3].FixedFeesPln);
+        Assert.Equal(6m, result.Total.FixedFeesPln);
+        Assert.Equal(10m, result.Total.KnownNetPln);
+        Assert.Null(result.Total.NetPln);
+        Assert.Null(result.Buckets[6].FixedFeesPln);
     }
 
     [Fact]

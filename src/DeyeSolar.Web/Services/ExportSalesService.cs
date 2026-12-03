@@ -12,7 +12,8 @@ namespace DeyeSolar.Web.Services;
 
 public sealed class ExportSalesService(IExportReadingStore readings, IExportGridHistorySource history,
     IExportPriceStore priceStore, IExportPriceSource prices, IOptionsMonitor<SolarSalesOptions> options,
-    IOptionsMonitor<InverterConnectionOptions> devices, TimeProvider clock, ILogger<ExportSalesService> logger) : IExportSalesService
+    IOptionsMonitor<InverterConnectionOptions> devices, TimeProvider clock, ILogger<ExportSalesService> logger,
+    IOptionsMonitor<GridPurchaseOptions>? reporting = null) : IExportSalesService
 {
     private const int PriceWindowDays = 7;
     private const int MaximumPriceWindowsPerRequest = 4;
@@ -46,8 +47,10 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
         config.Validate();
         var pricing = ExportPriceConfiguration.Capture(config);
         var (priceIdentity, feedKey) = PriceIdentity(pricing);
-        var saleRange = ExportSalesRange.Create(request, config, now);
-        var range = includePreContractGrid ? ExportSalesRange.Create(request, config, now, true) : saleRange;
+        var reportingMonthStartDay = reporting?.CurrentValue.GetReportingMonthStartDay() ?? 1;
+        var saleRange = ExportSalesRange.Create(request, config, now, reportingMonthStartDay: reportingMonthStartDay);
+        var range = includePreContractGrid
+            ? ExportSalesRange.Create(request, config, now, includePreContractGrid: true, reportingMonthStartDay: reportingMonthStartDay) : saleRange;
         bool SaleEligible(ExportSaleHour hour) => hour.Start >= saleRange.DataStart;
         IReadOnlyList<ExportSaleHour> MaskPreContractSales(IReadOnlyList<ExportSaleHour> hours) => !includePreContractGrid
             ? hours : hours.Select(hour => SaleEligible(hour) ? hour : hour with
