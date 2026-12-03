@@ -1,0 +1,62 @@
+@using System.Globalization
+@using DeyeSolar.Domain.Options
+@implements IDisposable
+<div class="ui-field">
+    <label for="@Id">@Label</label>
+    <div class="field-unit">
+        <input id="@Id" type="text" inputmode="decimal" maxlength="24" value="@_text" @oninput="Changed"
+            aria-invalid="@(_invalid ? "true" : "false")" aria-describedby="@(_invalid ? Id + "-error" : null)" disabled="@Disabled" />
+        <span>@Unit</span>
+    </div>
+    @if (_invalid)
+    {
+        <p id="@(Id + "-error")" class="field-error" role="alert">@T["Enter valid nonnegative electricity purchase rates, or leave them blank."]</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Unit { get; set; } = "PLN";
+    [Parameter] public decimal? Value { get; set; }
+    [Parameter] public EventCallback<decimal?> ValueChanged { get; set; }
+    [Parameter] public decimal Maximum { get; set; }
+    [Parameter] public int DecimalPlaces { get; set; } = 2;
+    [Parameter] public bool Disabled { get; set; }
+    [CascadingParameter] private UiFormState? Form { get; set; }
+    private string _text = "";
+    private decimal? _last;
+    private bool _invalid;
+
+    protected override void OnParametersSet()
+    {
+        if (_last == Value) return;
+        _text = Value?.ToString("0.######", T.Culture) ?? "";
+        _last = Value;
+        _invalid = false;
+        Form?.Mark(Id, true);
+    }
+
+    private async Task Changed(ChangeEventArgs args)
+    {
+        if (Disabled) return;
+        _text = args.Value?.ToString() ?? "";
+        var text = _text.Trim();
+        decimal? value = null;
+        _invalid = false;
+        if (text.Length != 0)
+        {
+            const NumberStyles numberStyle = NumberStyles.AllowDecimalPoint;
+            _invalid = !(decimal.TryParse(text, numberStyle, T.Culture, out var input)
+                || decimal.TryParse(text, numberStyle, CultureInfo.InvariantCulture, out input))
+                || !GridPurchaseOptions.InRange(input, Maximum, DecimalPlaces);
+            if (!_invalid) value = input;
+        }
+        Form?.Mark(Id, !_invalid);
+        if (_invalid) return;
+        _last = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    public void Dispose() => Form?.Remove(Id);
+}

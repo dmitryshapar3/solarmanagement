@@ -2696,5 +2696,22 @@
   "Hours with available prices": "Hodiny s dostupnými cenami",
   "Positive export without complete prices is excluded from the value estimate.": "Kladná dodávka do sítě bez všech cen se do odhadu hodnoty nezapočítává.",
   "Some completed hours are missing prices in SmartSolar.": "V aplikaci SmartSolar chybějí ceny za některé dokončené hodiny.",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "V aplikaci SmartSolar chybějí ceny za některé dokončené hodiny. Hodnotu kladné dodávky do sítě za tyto hodiny nelze vypočítat."
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "V aplikaci SmartSolar chybějí ceny za některé dokončené hodiny. Hodnotu kladné dodávky do sítě za tyto hodiny nelze vypočítat.",
+  "A partial balance includes only hours with readings and a known export value.": "Částečná bilance zahrnuje jen hodiny s odečty a známou hodnotou přetoků.",
+  "Add purchase rates to estimate your net cost.": "Pro odhad čistých nákladů zadejte nákupní sazby.",
+  "Covered hours only": "Pouze hodiny s daty",
+  "Electricity purchase rates": "Sazby za nákup elektřiny",
+  "Energy balance": "Energetická bilance",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "Zadejte platné nezáporné sazby nebo nechte pole prázdná.",
+  "Estimated net cost": "Odhad čistých nákladů",
+  "Fixed fees": "Pevné poplatky",
+  "Fixed purchase price per kWh, gross": "Pevná nákupní cena za kWh s DPH",
+  "Gross grid import": "Hrubý odběr ze sítě",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Proměnné distribuční poplatky zahrňte do ceny za kWh, ne do měsíčních poplatků. Neznámé sazby nechte prázdné.",
+  "Monthly fixed fees, gross": "Pevné měsíční poplatky s DPH",
+  "Purchase cost": "Náklady na nákup",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Po začátku smlouvy o přetocích se nákup počítá z čistého hodinového odběru. Měsíční pevné poplatky se rozpočítávají po místních kalendářních dnech.",
+  "Purchased from grid": "Nakoupeno ze sítě",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Jde o odhad z měniče, nikoli částku k úhradě. Dodavatel uplatňuje kredit výrobce na způsobilé náklady na energii, ne na distribuci ani pevné poplatky.",
+  "Today’s energy balance": "Dnešní energetická bilance"
 }

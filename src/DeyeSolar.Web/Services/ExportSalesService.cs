@@ -35,14 +35,23 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
     public async Task<ExportSalesResult> RecheckPricesAsync(ExportSalesRequest request, CancellationToken ct)
         => await ReadCoreAsync(request, ct, true, true);
 
-    private async Task<ExportSalesResult> ReadCoreAsync(ExportSalesRequest request, CancellationToken ct, bool details, bool recheckPrices = false)
+    public Task<ExportSalesResult> ReadBalanceSourceAsync(ExportSalesRequest request, CancellationToken ct)
+        => ReadCoreAsync(request, ct, true, includePreContractGrid: true);
+
+    private async Task<ExportSalesResult> ReadCoreAsync(ExportSalesRequest request, CancellationToken ct, bool details,
+        bool recheckPrices = false, bool includePreContractGrid = false)
     {
         var now = clock.GetUtcNow();
         var config = CaptureOptions();
         config.Validate();
         var pricing = ExportPriceConfiguration.Capture(config);
         var (priceIdentity, feedKey) = PriceIdentity(pricing);
-        var range = ExportSalesRange.Create(request, config, now);
+        var saleRange = ExportSalesRange.Create(request, config, now);
+        var range = includePreContractGrid ? ExportSalesRange.Create(request, config, now, true) : saleRange;
+        bool SaleEligible(ExportSaleHour hour) => hour.Start >= saleRange.DataStart;
+        IReadOnlyList<ExportSaleHour> MaskPreContractSales(IReadOnlyList<ExportSaleHour> hours) => !includePreContractGrid
+            ? hours : hours.Select(hour => SaleEligible(hour) ? hour : hour with
+            { CreditedExportKwh = null, EnergyValuePln = null, AveragePricePlnPerKwh = null, MarketAveragePricePlnPerKwh = null }).ToArray();
         var utc = now.UtcDateTime;
         var currentStart = new DateTimeOffset(utc.Year, utc.Month, utc.Day, utc.Hour, 0, 0, TimeSpan.Zero);
         var includesCurrent = currentStart >= range.DataStart && currentStart >= range.Start
@@ -63,18 +72,20 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
         {
             if (hours.Count == 0 && range.DataStart < range.DataEnd)
                 hours = Calculate(range.DataStart, range.DataEnd, [], [], config.PayNegativePrices);
+            hours = MaskPreContractSales(hours);
+            var salesHours = includePreContractGrid ? hours.Where(SaleEligible).ToArray() : hours;
             var buckets = ExportSalesRange.Buckets(request, range.Start, range.End, config.TimeZoneId)
-                .Select(bucket => ExportSalesCalculator.Aggregate(bucket.Start, bucket.End, hours)).ToArray();
-            var total = ExportSalesCalculator.Aggregate(range.Start, range.End, hours);
+                .Select(bucket => ExportSalesCalculator.Aggregate(bucket.Start, bucket.End, salesHours)).ToArray();
+            var total = ExportSalesCalculator.Aggregate(range.Start, range.End, salesHours);
             return new(request, range.Today, config.ContractStartDate, config.TimeZoneId, range.Start, range.End, buckets,
                 total.ExportKwh, total.CreditedExportKwh, total.EnergyValuePln, total.EstimatedDepositPln,
                 total.ExpectedHours, total.ObservedHours, total.ValuedHours, dataError, priceError,
-                current ?? Current([], []), now)
+                currentStart >= saleRange.DataStart ? current ?? Current([], []) : null, now)
             {
                 PriceSource = pricing.Source,
                 Hours = details ? hours : null,
                 PriceAvailableHours = hours.Count(h => h.MarketAveragePricePlnPerKwh.HasValue),
-                MissingPriceHours = details ? hours.Where(h => !h.MarketAveragePricePlnPerKwh.HasValue).Select(h => h.Start).ToArray() : null
+                MissingPriceHours = details ? hours.Where(h => SaleEligible(h) && !h.MarketAveragePricePlnPerKwh.HasValue).Select(h => h.Start).ToArray() : null
             };
         }
         bool PricingChanged() => !Matches(config);
@@ -84,8 +95,10 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
         // does not depend on selected inverter, data availability, or positive export hours.
         var priceEnd = includesCurrent ? currentStart.AddHours(1) : range.DataEnd;
         InverterRefreshIdentity? sourceIdentity = InverterRefreshIdentity.Capture(devices.CurrentValue);
-        var priceTask = ReadPricesAsync(pricing, priceIdentity, feedKey, range.DataStart, priceEnd,
-            now, recheckPrices, PricingChanged, ct);
+        var priceTask = priceEnd <= saleRange.DataStart
+            ? Task.FromResult<(IReadOnlyList<ExportPriceInterval>, string?)>(([], null))
+            : ReadPricesAsync(pricing, priceIdentity, feedKey, saleRange.DataStart, priceEnd,
+                now, recheckPrices, PricingChanged, ct);
         bool Changed() => PricingChanged() || sourceIdentity is { } selected && !selected.Matches(devices.CurrentValue);
         async Task<(IReadOnlyList<ExportGridSample> Samples, string? Error)> Grid()
         {
@@ -113,7 +126,7 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
         var current = Current(samples, storedPrices);
         if (hours.Any(hour => !hour.ExportKwh.HasValue) && dataError is null)
             dataError = "There are gaps in the measurements. Totals include only complete hours with data.";
-        if (hours.Any(hour => !hour.MarketAveragePricePlnPerKwh.HasValue) && priceError is null)
+        if (hours.Any(hour => SaleEligible(hour) && !hour.MarketAveragePricePlnPerKwh.HasValue) && priceError is null)
             priceError = "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.";
         return Result(hours, dataError, priceError, current);
     }

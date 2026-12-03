@@ -1060,6 +1060,56 @@ public class ExportSalesServiceTests
         Assert.True(fixture.Prices.Calls.Count > 1);
     }
 
+    [Fact]
+    public async Task BalanceRecoversSignedGridBeforeContractWithoutFetchingOrCreditingPrices()
+    {
+        var fixture = new Fixture();
+        var date = Day.Date.AddDays(-1);
+        var precontract = Start.AddDays(-1);
+        fixture.History.Rows = Enumerable.Range(0, 24 * 12 + 1)
+            .Select(i => new ExportGridSample(precontract.AddMinutes(i * 5), 1700)).ToArray();
+        fixture.PriceStore.Rows.AddRange(PriceHour(precontract, 1000m));
+        var request = new ExportSalesRequest(ExportSalesPeriod.Day, date);
+
+        var source = await fixture.Service.ReadBalanceSourceAsync(request, default);
+        Assert.Equal(24, source.Hours!.Count);
+        Assert.All(source.Hours, row =>
+        {
+            Assert.Equal(1.7m, row.ImportKwh);
+            Assert.Null(row.EnergyValuePln);
+            Assert.Null(row.CreditedExportKwh);
+        });
+        Assert.Empty(fixture.Prices.Calls);
+        Assert.Empty(fixture.PriceStore.Reads);
+        Assert.Empty(source.MissingPriceHours!);
+        Assert.NotEmpty(fixture.Readings.Writes);
+        Assert.Equal(0, source.ExpectedHours); // Export totals and legacy sales semantics stay unchanged.
+        var balance = EnergyBalanceCalculator.Calculate(source, new() { MonthlyFeePln = 30m, PricePlnPerKwh = 1m });
+        Assert.Equal(40.8m, balance.Total.PurchasedKwh);
+        Assert.Equal(0m, balance.Total.ExportCreditPln);
+        Assert.Equal(41.8m, balance.Total.NetPln!.Value, 12);
+        Assert.Empty((await fixture.Service.ReadDetailsAsync(request, default)).Hours!);
+    }
+
+    [Fact]
+    public async Task BalanceOnlyReadsPriceIntervalsAtOrAfterTheSalesContract()
+    {
+        var fixture = new Fixture();
+        fixture.Clock.Now = Start.AddHours(1);
+        var precontract = Start.AddDays(-1);
+        fixture.Readings.Rows["selected"] = Enumerable.Range(0, 25 * 12 + 1)
+            .Select(i => new ExportGridSample(precontract.AddMinutes(i * 5), -1000)).ToList();
+        fixture.PriceStore.Rows.AddRange(PriceHour(Start, 500m));
+        var date = Day.Date.AddDays(-1);
+        var source = await fixture.Service.ReadBalanceSourceAsync(new(ExportSalesPeriod.Custom, date, date, Day.Date), default);
+        Assert.Equal(Start, Assert.Single(fixture.PriceStore.Reads).Start);
+        Assert.Equal(25, source.Hours!.Count);
+        Assert.Equal(0.5m, source.EnergyValuePln);
+        Assert.All(source.Hours.Take(24), row => Assert.Null(row.EnergyValuePln));
+        Assert.Equal(0.5m, source.Hours.Last().EnergyValuePln);
+        Assert.Empty(fixture.History.Calls);
+    }
+
     private static ExportGridSample[] Constant(int watts, int hours) => Enumerable.Range(0, hours * 12 + 1)
         .Select(index => new ExportGridSample(Start.AddMinutes(index * 5), watts)).ToArray();
     private static ExportPriceInterval[] PriceHour(DateTimeOffset from, params decimal[] values) => Enumerable.Range(0, 4)

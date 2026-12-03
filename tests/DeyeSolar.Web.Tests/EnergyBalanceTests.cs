@@ -1,0 +1,126 @@
+using DeyeSolar.Domain.Models;
+using DeyeSolar.Domain.Options;
+using DeyeSolar.Domain.Services;
+using DeyeSolar.Web.Services;
+
+namespace DeyeSolar.Web.Tests;
+
+public sealed class EnergyBalanceTests
+{
+    private static readonly GridPurchaseOptions Tariff = new() { MonthlyFeePln = 31m, PricePlnPerKwh = 2m };
+    private static readonly DateOnly October = new(2026, 10, 1);
+    private static readonly DateTimeOffset Start = new(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void NetsWithinHoursAndSubtractsValueNotExportedKilowattHours()
+    {
+        var row = EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(2),
+            [Hour(Start, 4.3m, 1.7m, 0), Hour(Start.AddHours(1), 0.1m, 3.1m, 2)]), Tariff).Total;
+        Assert.Equal(4.4m, row.GrossImportKwh);
+        Assert.Equal(2.6m, row.PurchasedKwh);
+        Assert.Equal(5.2m, row.PurchasePln);
+        Assert.Equal(2.46m, row.ExportCreditPln);
+        Assert.Equal(5.2m + 2m / 24m - 2.46m, row.NetPln!.Value, 12);
+    }
+
+    [Fact]
+    public void MissingPriceAndDataAreNotZeroAndDoNotPolluteLikeForLikeSubtotal()
+    {
+        var row = EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(3),
+            [Hour(Start, 2, 0, 0), Hour(Start.AddHours(1), 0, 1, null)]), Tariff).Total;
+        Assert.True(row.IsPartial);
+        Assert.Equal(3, row.ExpectedHours);
+        Assert.Equal(2, row.MeasuredHours);
+        Assert.Equal(1, row.ValuedHours);
+        Assert.Equal(4m, row.PurchasePln);
+        Assert.Equal(0m, row.ExportCreditPln);
+        Assert.Equal(3m / 24m, row.FixedFeesPln!.Value, 12);
+        Assert.Null(row.NetPln);
+        Assert.Equal(4m + 1m / 24m, row.KnownNetPln!.Value, 12);
+    }
+
+    [Fact]
+    public void VerifiedZeroIsDistinctFromMissingTariffAndNoReadings()
+    {
+        var source = Source(Start, Start.AddHours(1), [Hour(Start, 0, 0, 0)]);
+        Assert.Equal(0m, EnergyBalanceCalculator.Calculate(source, new() { MonthlyFeePln = 0, PricePlnPerKwh = 0 }).Total.NetPln);
+        var unknown = EnergyBalanceCalculator.Calculate(source, new()).Total;
+        Assert.Null(unknown.NetPln);
+        Assert.Equal(0m, unknown.PurchasedKwh);
+        Assert.Null(unknown.PurchasePln);
+        var empty = EnergyBalanceCalculator.Calculate(source with { Hours = [] }, Tariff).Total;
+        Assert.Null(empty.PurchasedKwh);
+        Assert.Null(empty.ExportCreditPln);
+        Assert.Null(empty.NetPln);
+        Assert.NotNull(empty.FixedFeesPln);
+    }
+
+    [Fact]
+    public void BeforeExportContractUsesGrossImportAndNoCredit()
+    {
+        var source = Source(Start, Start.AddHours(1), [Hour(Start, 2, 1, 4)]) with { ContractStartDate = October.AddDays(1) };
+        var row = EnergyBalanceCalculator.Calculate(source, Tariff).Total;
+        Assert.Equal(2m, row.PurchasedKwh);
+        Assert.Equal(0m, row.ExportCreditPln);
+        Assert.Equal(1, row.ValuedHours);
+    }
+
+    [Fact]
+    public void DSTRepeatedHourKeepsDistinctMeterDataAndEqualDailyFee()
+    {
+        var first = new DateTimeOffset(2026, 10, 24, 22, 0, 0, TimeSpan.Zero);
+        var day = Source(first, first.AddHours(25), Enumerable.Range(0, 25).Select(n => Hour(first.AddHours(n), 1, 0, 0)).ToArray())
+            with { TimeZoneId = "Europe/Warsaw" };
+        var result = EnergyBalanceCalculator.Calculate(day, Tariff);
+        Assert.Equal(25, result.Total.ExpectedHours);
+        Assert.Equal(25m, result.Total.PurchasedKwh);
+        Assert.Equal(1m, result.Total.FixedFeesPln!.Value, 12);
+        var repeated = result.Buckets.Where(bucket => TimeZoneInfo.ConvertTime(bucket.Start,
+            TimeZoneInfo.FindSystemTimeZoneById(day.TimeZoneId)).Hour == 2).ToArray();
+        Assert.Equal(2, repeated.Length);
+        Assert.NotEqual(repeated[0].Start, repeated[1].Start);
+    }
+
+    [Fact]
+    public void FixedFeeUsesEachLocalMonthAndExcludesCurrentAndFutureHours()
+    {
+        var first = new DateTimeOffset(2026, 10, 30, 23, 0, 0, TimeSpan.Zero);
+        var source = Source(first, first.AddDays(3), []) with
+        { TimeZoneId = "Europe/Warsaw", UpdatedAt = first.AddDays(1).AddHours(12).AddMinutes(59) };
+        var row = EnergyBalanceCalculator.Calculate(source, Tariff).Total;
+        Assert.Equal(36, row.ExpectedHours);
+        Assert.Equal(1m + 31m / 30m / 2m, row.FixedFeesPln!.Value, 12);
+    }
+
+    [Fact]
+    public void ExportCanProduceNegativeModelBalanceWithoutCreatingAPayout()
+    {
+        var row = EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(1),
+            [Hour(Start, 0, 5, 6)]), Tariff).Total;
+        Assert.Equal(0m, row.PurchasedKwh);
+        Assert.True(row.NetPln < 0);
+    }
+
+    [Fact]
+    public void SignedGridCalculatorSplitsZeroCrossingsAndDoesNotInventMissingImport()
+    {
+        var samples = Enumerable.Range(0, 7).Select(n => new ExportGridSample(Start.AddMinutes(n * 10), (3 - n) * 1000)).ToArray();
+        var integrated = ExportSalesCalculator.CalculateHour(Start, samples, []);
+        Assert.Equal(.75m, integrated.ImportKwh);
+        Assert.Equal(.75m, integrated.ExportKwh);
+        Assert.Equal(0m, EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(1), [integrated]), Tariff).Total.PurchasedKwh);
+        var gapped = ExportSalesCalculator.CalculateHour(Start, samples.Where(s => s.Timestamp != Start.AddMinutes(20)).ToArray(), []);
+        Assert.Null(EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(1), [gapped]), Tariff).Total.PurchasedKwh);
+    }
+
+    private static ExportSaleHour Hour(DateTimeOffset utc, decimal import, decimal export, decimal? credit)
+        => new(utc, export, import, Math.Max(0, export - import), credit, 3600, null);
+
+    private static ExportSalesResult Source(DateTimeOffset start, DateTimeOffset end, IReadOnlyList<ExportSaleHour> hours)
+    {
+        var buckets = Enumerable.Range(0, (int)(end - start).TotalHours).Select(offset =>
+            ExportSalesCalculator.Aggregate(start.AddHours(offset), start.AddHours(offset + 1), hours)).ToArray();
+        return new(new(ExportSalesPeriod.Day, October), October, October, "UTC", start, end, buckets,
+            null, null, null, null, 0, 0, 0, UpdatedAt: end) { Hours = hours };
+    }
+}

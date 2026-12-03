@@ -1,0 +1,145 @@
+@page "/energy/balance"
+@using DeyeSolar.Domain.Options
+@using DeyeSolar.Web.Services
+@inject EnergyBalanceService Balance
+@inject NavigationManager Nav
+@inject TimeProvider Clock
+@inject Microsoft.Extensions.Options.IOptionsMonitor<SolarSalesOptions> SalesOptions
+@implements IAsyncDisposable
+
+<PageTitle>@T["Energy balance"] · SmartSolar</PageTitle>
+<PageHeader Title="@T["Energy"]" Subtitle="@T["Energy balance"]"><UiButton Icon="download" Href="@_window.Url("/api/energy/balance.csv")">@T["Download CSV"]</UiButton></PageHeader>
+<EnergyTabs Selection="_window" />
+<EnergyPeriodFilters Selection="_window" Today="Today" SelectionChanged="ChangeWindow" />
+@if (_error is not null) { <UiState Kind="error" Title="@T["Energy balance"]" Message="@T.Translate(_error)" /> }
+@if (_loading && _data is null) { <UiState Kind="loading" Title="@T["Loading…"]" /> }
+@if (_loading && _data is not null) { <p role="status">@T["Refreshing…"]</p> }
+@if (_data is { } data)
+{
+    var total = data.Total;
+    <div class="kpi-grid">
+        <div class="kpi">
+            <div class="kpi-label">@T["Purchased from grid"]</div>
+            <div class="kpi-value" data-testid="balance-purchased">@T.Number(total.PurchasedKwh)<small> kWh</small></div>
+            <small>@T["Gross grid import"]: @T.Number(total.GrossImportKwh) kWh</small>
+            <small>@T["Purchase cost"]: @T.Number(total.PurchasePln) PLN</small>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">@T["Fixed fees"]</div>
+            <div class="kpi-value" data-testid="balance-fixed">@T.Number(total.FixedFeesPln)<small> PLN</small></div>
+            <small>@T["Completed hours only"]</small>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">@T["Estimated deposit"]</div>
+            <div class="kpi-value" data-testid="balance-credit">@T.Number(total.ExportCreditPln)<small> PLN</small></div>
+            <small>@T["Exported to grid"]</small>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">@T["Estimated net cost"]</div>
+            <div class="kpi-value" data-testid="balance-total">@T.Number(total.NetPln ?? total.KnownNetPln)<small> PLN</small></div>
+            <small>@(total.IsPartial ? T["Covered hours only"] : T["Completed hours only"])</small>
+            <small data-testid="balance-coverage">@T["Hours valued"]: @total.ValuedHours / @total.ExpectedHours</small>
+        </div>
+    </div>
+    @if (!data.Configured)
+    {
+        <div class="banner" role="status"><span>@T["Add purchase rates to estimate your net cost."]</span>
+            <UiButton Href="/settings#purchase">@T["Electricity purchase rates"]</UiButton></div>
+    }
+    @if (data.Sales.DataError is not null) { <div class="banner">@T.Translate(data.Sales.DataError)</div> }
+    @if (data.Sales.PriceError is not null) { <div class="banner">@T.Translate(data.Sales.PriceError)</div> }
+    @if (total.IsPartial)
+    {
+        <div class="banner" role="status">@T["A partial balance includes only hours with readings and a known export value."]</div>
+    }
+    <UiCard Title="@T["Energy balance"]">
+        <BalancePlot Data="data" SelectedIndex="_selected" SelectedIndexChanged="SelectInterval" />
+        <p class="field-hint">@T["Completed hours only"]</p>
+        @if (data.Sales.UpdatedAt is { } updated)
+        { <p class="caption"><time datetime="@updated.ToString("O")">@T.Format("Updated {0}", T.Time(updated, data.Sales.TimeZoneId))</time></p> }
+    </UiCard>
+    <UiCard Title="@T["Completed hours only"]">
+        <div class="table-box" tabindex="0">
+            <table class="data-table">
+                <caption>@data.Sales.TimeZoneId · @T["A dash means unavailable; measured zero remains 0.00."]</caption>
+                <thead><tr>
+                    <th>@T["Period"]</th><th>@T["Purchased from grid"] (kWh)</th><th>@T["Purchase cost"] (PLN)</th>
+                    <th>@T["Fixed fees"] (PLN)</th><th>@T["Estimated deposit"] (PLN)</th><th>@T["Estimated net cost"] (PLN)</th>
+                    <th>@T["Coverage"]</th>
+                </tr></thead>
+                <tbody>
+                    @for (var i = 0; i < data.Buckets.Count; i++)
+                    {
+                        var index = i;
+                        var bucket = data.Buckets[i];
+                        <tr class="@(_selected == index ? "selected" : null)" aria-current="@(_selected == index ? "true" : null)"
+                            tabindex="0" @onclick="() => SelectInterval(index)" @onkeydown="e => RowKey(e, index)">
+                            <th scope="row">@T.Time(bucket.Start, data.Sales.TimeZoneId, LabelFormat(data.Sales.Request.Period))</th>
+                            <td class="numeric">@T.Number(bucket.PurchasedKwh)</td><td class="numeric">@T.Number(bucket.PurchasePln)</td>
+                            <td class="numeric">@T.Number(bucket.FixedFeesPln)</td><td class="numeric">@T.Number(bucket.ExportCreditPln)</td>
+                            <td class="numeric">@T.Number(bucket.NetPln ?? bucket.KnownNetPln) @if (bucket.IsPartial && bucket.KnownNetPln.HasValue) { <small>@T["Partial data"]</small> }</td>
+                            <td>@if (bucket.ExpectedHours == 0) { @T["Upcoming"] } else { <span>@bucket.ValuedHours / @bucket.ExpectedHours h</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr>
+                    <th>@T["Total · completed hours"]</th><td>@T.Number(total.PurchasedKwh)</td><td>@T.Number(total.PurchasePln)</td>
+                    <td>@T.Number(total.FixedFeesPln)</td><td>@T.Number(total.ExportCreditPln)</td><td>@T.Number(total.NetPln ?? total.KnownNetPln)</td>
+                    <td>@total.ValuedHours / @total.ExpectedHours h</td>
+                </tr></tfoot>
+            </table>
+        </div>
+    </UiCard>
+    <UiCard Title="@T["How settlement works"]">
+        <p>@T["Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day."]</p>
+        <p>@T["This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees."]</p>
+        <UiButton Href="/settings#purchase">@T["Electricity purchase rates"]</UiButton>
+    </UiCard>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "period")] public string? PeriodQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "date")] public string? DateQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? FromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "through")] public string? ThroughQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
+    private readonly AsyncQueryScope _queries = new();
+    private EnergyPeriodSelection _window = new(EnergyPeriod.Day, DateOnly.FromDateTime(DateTime.UtcNow));
+    private EnergyBalanceResult? _data;
+    private string? _error;
+    private bool _loading, _pinned;
+    private int _selected;
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(),
+        TimeZoneInfo.FindSystemTimeZoneById(SalesOptions.CurrentValue.TimeZoneId)).DateTime);
+
+    protected override void OnInitialized() => _queries.StartRefresh(Clock, TimeSpan.FromMinutes(5),
+        () => InvokeAsync(() => _queries.IsLoading ? Task.CompletedTask
+            : Load(DateQuery is null && _window.Period == EnergyPeriod.Day ? _window with { Date = Today } : _window)));
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (!EnergyPeriodSelection.TryParse(PeriodQuery, DateQuery, FromQuery, ThroughQuery ?? ToQuery, Today, out var selection))
+        { _error = "Choose a valid period of at most 366 days."; _data = null; return Task.CompletedTask; }
+        if (_window != selection) _pinned = false;
+        _window = selection;
+        return Load(selection);
+    }
+
+    private Task Load(EnergyPeriodSelection selection) => _queries.RunAsync(ct => Balance.ReadAsync(selection.ToSalesRequest(), ct),
+        started: () => { _loading = true; _error = null; StateHasChanged(); },
+        received: result =>
+        {
+            _window = selection;
+            _data = result;
+            if (!_pinned) _selected = Math.Max(0, result.Buckets.ToList().FindLastIndex(bucket => bucket.ExpectedHours > 0));
+            else _selected = Math.Clamp(_selected, 0, Math.Max(0, result.Buckets.Count - 1));
+        },
+        failed: _ => _error = "Refresh failed. Showing previous data; values may be out of date.",
+        finished: () => { _loading = false; StateHasChanged(); });
+    private void ChangeWindow(EnergyPeriodSelection window) => Nav.NavigateTo(window.Url("/energy/balance"));
+    private void SelectInterval(int index) { _selected = index; _pinned = true; }
+    private void RowKey(KeyboardEventArgs e, int index) { if (e.Key is "Enter" or " ") SelectInterval(index); }
+    private static string LabelFormat(ExportSalesPeriod period) => period == ExportSalesPeriod.Day ? "HH:mm zzz"
+        : period == ExportSalesPeriod.Year ? "MMM yyyy" : "d MMM yyyy";
+    public ValueTask DisposeAsync() => _queries.DisposeAsync();
+}

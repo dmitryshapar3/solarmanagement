@@ -5,7 +5,7 @@ namespace DeyeSolar.Web.Services;
 internal static class ExportSalesRange
 {
     internal static (DateTimeOffset Start, DateTimeOffset End, DateTimeOffset DataStart, DateTimeOffset DataEnd,
-        DateOnly Today) Create(ExportSalesRequest request, SolarSalesOptions options, DateTimeOffset now)
+        DateOnly Today) Create(ExportSalesRequest request, SolarSalesOptions options, DateTimeOffset now, bool includePreContractGrid = false)
     {
         options.Validate();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(options.TimeZoneId);
@@ -41,7 +41,7 @@ internal static class ExportSalesRange
         var contractStart = Utc(options.ContractStartDate);
         var current = now.UtcDateTime;
         var completeHour = new DateTimeOffset(current.Year, current.Month, current.Day, current.Hour, 0, 0, TimeSpan.Zero);
-        return (start, end, start > contractStart ? start : contractStart,
+        return (start, end, includePreContractGrid || start > contractStart ? start : contractStart,
             end < completeHour ? end : completeHour, today);
     }
 

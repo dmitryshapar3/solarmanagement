@@ -2696,5 +2696,22 @@
   "Hours with available prices": "Fiyatı mevcut saatler",
   "Positive export without complete prices is excluded from the value estimate.": "Fiyatları eksik olan pozitif şebeke ihracatı değer tahminine dahil edilmez.",
   "Some completed hours are missing prices in SmartSolar.": "SmartSolar’da tamamlanan bazı saatlerin fiyatı eksik.",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar’da tamamlanan bazı saatlerin fiyatı eksik. Bu saatlerdeki pozitif şebeke ihracatının değeri hesaplanamaz."
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar’da tamamlanan bazı saatlerin fiyatı eksik. Bu saatlerdeki pozitif şebeke ihracatının değeri hesaplanamaz.",
+  "A partial balance includes only hours with readings and a known export value.": "Kısmi bakiye yalnızca ölçümü ve satış değeri bilinen saatleri kapsar.",
+  "Add purchase rates to estimate your net cost.": "Net maliyeti tahmin etmek için alış tarifesini girin.",
+  "Covered hours only": "Yalnızca verisi olan saatler",
+  "Electricity purchase rates": "Elektrik alış tarifesi",
+  "Energy balance": "Enerji dengesi",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "Geçerli, negatif olmayan alış ücretlerini girin veya alanları boş bırakın.",
+  "Estimated net cost": "Tahmini net maliyet",
+  "Fixed fees": "Sabit ücretler",
+  "Fixed purchase price per kWh, gross": "kWh başına sabit alış fiyatı, vergiler dahil",
+  "Gross grid import": "Brüt şebeke alımı",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Tüketime bağlı dağıtım ücretlerini aylık ücretlere değil kWh fiyatına ekleyin. Bilinmeyen ücretleri boş bırakın.",
+  "Monthly fixed fees, gross": "Aylık sabit ücret, vergiler dahil",
+  "Purchase cost": "Alış maliyeti",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Satış sözleşmesi başladıktan sonra alış maliyeti saatlik net şebeke alımına göre hesaplanır. Aylık sabit ücretler yerel takvim günlerine bölünür.",
+  "Purchased from grid": "Şebekeden satın alınan",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Bu, invertere dayalı bir tahmindir, ödenecek tutar değildir. Tedarikçi üretici-tüketici kredisini uygun enerji bedellerine uygular; dağıtım ve sabit ücretlere uygulamaz.",
+  "Today’s energy balance": "Bugünkü enerji dengesi"
 }

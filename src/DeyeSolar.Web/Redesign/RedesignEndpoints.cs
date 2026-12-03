@@ -133,6 +133,32 @@ public static class RedesignEndpoints
                 }
             });
         });
+        api.MapGet("/energy/balance.csv", async (HttpContext context, [Microsoft.AspNetCore.Mvc.FromServices] EnergyBalanceService service,
+            [Microsoft.AspNetCore.Mvc.FromServices] Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> settings,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            var query = context.Request.Query;
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),
+                TimeZoneInfo.FindSystemTimeZoneById(settings.CurrentValue.TimeZoneId)).DateTime);
+            if (!DeyeSolar.Web.Shared.EnergyPeriodSelection.TryParse(query["period"], query["date"], query["from"], query["through"],
+                today, out var selection)) throw new ArgumentException("Choose a valid calendar period of at most 366 days.");
+            var data = await service.ReadAsync(selection.ToSalesRequest(), ct);
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(data.Sales.TimeZoneId);
+            return new CsvDownload("energy-balance.csv", async (writer, token) =>
+            {
+                await CsvDownload.Row(writer, "start_utc", "start_local", "gross_import_kwh", "billed_import_kwh",
+                    "purchase_pln", "fixed_fees_pln", "estimated_export_credit_pln", "estimated_net_cost_pln",
+                    "estimated_net_cost_covered_hours_pln", "expected_hours", "measured_hours", "valued_hours", "partial");
+                foreach (var row in data.Buckets)
+                {
+                    token.ThrowIfCancellationRequested();
+                    await CsvDownload.Row(writer, row.Start, TimeZoneInfo.ConvertTime(row.Start, zone), row.GrossImportKwh,
+                        row.PurchasedKwh, row.PurchasePln, row.FixedFeesPln, row.ExportCreditPln, row.NetPln,
+                        row.IsPartial ? row.KnownNetPln : null, row.ExpectedHours, row.MeasuredHours, row.ValuedHours, row.IsPartial);
+                }
+            });
+        }).WithMetadata(new InstallationPermissionMetadata(InstallationPermission.Read));
+
         api.MapPost("/sales/prices/recheck", async (ExportSalesRequest request, IExportSalesService service, CancellationToken ct) =>
             Results.Ok(await service.RecheckPricesAsync(request, ct))).RequireRateLimiting("price-check");
         api.MapGet("/settings/installation", async ([Microsoft.AspNetCore.Mvc.FromServices] InstallationSettingsService service, CancellationToken ct) => Results.Ok(await service.LoadAsync(ct)));

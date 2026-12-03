@@ -33,5 +33,6 @@ public interface IExportSalesService
 {
     Task<ExportSalesResult> ReadAsync(ExportSalesRequest request, CancellationToken ct);
     Task<ExportSalesResult> ReadDetailsAsync(ExportSalesRequest request, CancellationToken ct) => ReadAsync(request, ct);
+    Task<ExportSalesResult> ReadBalanceSourceAsync(ExportSalesRequest request, CancellationToken ct) => ReadDetailsAsync(request, ct);
     Task<ExportSalesResult> RecheckPricesAsync(ExportSalesRequest request, CancellationToken ct) => ReadDetailsAsync(request, ct);
 }

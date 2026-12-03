@@ -22,7 +22,7 @@ public sealed record InstallationSettingsChange(SiteSettingsDto Site, PollingSet
 public sealed class InstallationSettingsService(IDbContextFactory<DeyeSolarDbContext> factory,
     AppSettingsService settings, InteractiveSecurityContext security, IntegrationChangeNotifier changes)
 {
-    private static readonly string[] Sections = [SolarEstimateOptions.Section, SolarSalesOptions.Section, PollingOptions.Section, DisplayOptions.Section];
+    private static readonly string[] Sections = [SolarEstimateOptions.Section, SolarSalesOptions.Section, GridPurchaseOptions.Section, PollingOptions.Section, DisplayOptions.Section];
     public async Task<InstallationSettingsDto> LoadAsync(CancellationToken ct = default)
     {
         await security.EnsureAsync(InstallationPermission.Read, ct);
@@ -79,12 +79,14 @@ public sealed class InstallationSettingsService(IDbContextFactory<DeyeSolarDbCon
         var selectedKey = draft.PrimaryInverterId?.ToString("D") ?? "";
         if (solar.DeyeSolarPowerIsPvDcConfirmed && (selectedKey.Length == 0 || solar.DeyeSolarPowerConfirmedDeviceSn != selectedKey))
             throw new ArgumentException("Confirm PV readings for the selected primary inverter.");
-        await AppSettingsService.ApplySectionsAsync(db, new Dictionary<string, object>
+        var sections = new Dictionary<string, object>
         {
             [SolarEstimateOptions.Section] = SiteSettingsService.SolarPatch(suppliedSolar, selectedKey),
             [SolarSalesOptions.Section] = draft.Site.SolarSales,
             [PollingOptions.Section] = draft.Polling, [DisplayOptions.Section] = draft.Display
-        }, ct);
+        };
+        if (draft.Site.GridPurchase is not null) sections[GridPurchaseOptions.Section] = draft.Site.GridPurchase;
+        await AppSettingsService.ApplySectionsAsync(db, sections, ct);
         await security.EnsureAsync(InstallationPermission.ManageSettings, ct);
         await db.SaveChangesAsync(ct);
         var result = await ReadAsync(db, ct);
@@ -116,7 +118,7 @@ public sealed class InstallationSettingsService(IDbContextFactory<DeyeSolarDbCon
         var confirmed = solar.DeyeSolarPowerIsPvDcConfirmed && key.Length > 0 && solar.DeyeConfirmedDeviceSn == key;
         var site = new SiteSettingsDto(new(solar.Latitude, solar.Longitude, solar.LocationLabel, solar.TimeZoneId,
             solar.Roof1Kwp, solar.Roof2Kwp, solar.Roof1Tilt, solar.Roof2Tilt, solar.Roof1Azimuth, solar.Roof2Azimuth,
-            confirmed, confirmed ? key : "", solar.Roof1PanelCount, solar.Roof2PanelCount, solar.Roof1PanelsPerRow, solar.Roof2PanelsPerRow), SalesSiteSettings.From(sales), key);
+            confirmed, confirmed ? key : "", solar.Roof1PanelCount, solar.Roof2PanelCount, solar.Roof1PanelsPerRow, solar.Roof2PanelsPerRow), SalesSiteSettings.From(sales), key, Load<GridPurchaseOptions>(GridPurchaseOptions.Section));
         var fingerprint = JsonSerializer.Serialize(new { site, polling, display, Sources = bindings.Select(b => new
         { BindingId = b.Binding.Id, b.Binding.IsDefault, InstanceId = b.Instance.Id, b.Instance.Revision, b.Instance.Generation, b.Instance.PackageDigest, b.Instance.DescriptorDigest }) });
         var version = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint))).ToLowerInvariant();

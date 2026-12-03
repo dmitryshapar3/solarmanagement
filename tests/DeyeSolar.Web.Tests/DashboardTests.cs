@@ -53,7 +53,7 @@ public class DashboardTests
     [Fact]
     public void ProductRoutesRetainInheritedAuthorization()
     {
-        foreach (var page in new[] { typeof(DashboardPage), typeof(DeyeSolar.Web.Pages.Energy), typeof(DeyeSolar.Web.Pages.EnergyExport), typeof(DeyeSolar.Web.Pages.Automations), typeof(DeyeSolar.Web.Pages.Activity), typeof(DeyeSolar.Web.Pages.Devices), typeof(DeyeSolar.Web.Pages.Settings) })
+        foreach (var page in new[] { typeof(DashboardPage), typeof(DeyeSolar.Web.Pages.Energy), typeof(DeyeSolar.Web.Pages.EnergyExport), typeof(DeyeSolar.Web.Pages.EnergyBalance), typeof(DeyeSolar.Web.Pages.Automations), typeof(DeyeSolar.Web.Pages.Activity), typeof(DeyeSolar.Web.Pages.Devices), typeof(DeyeSolar.Web.Pages.Settings) })
         {
             Assert.NotEmpty(page.GetCustomAttributes(true).OfType<IAuthorizeData>());
             Assert.Empty(page.GetCustomAttributes(true).OfType<IAllowAnonymous>());
@@ -80,7 +80,7 @@ public class DashboardTests
         var html = await RenderAsync<DashboardHost>(fixture.Services);
         var actual = Regex.Match(html, "data-testid=\"solar-actual\"[^>]*>[\\s\\S]*?</div>").Value;
         Assert.Contains(expected, actual); Assert.DoesNotContain("2,742", actual);
-        Assert.Contains("Export today", html); Assert.Contains("Smart plugs", html); Assert.Contains("Recent activity", html);
+        Assert.Contains("Export today", html); Assert.Contains("data-testid=\"today-energy-balance\"", html); Assert.Contains("Smart plugs", html); Assert.Contains("Recent activity", html);
         Assert.DoesNotContain("Refresh inverter data", html); Assert.DoesNotContain("mud-", html);
         Assert.Equal(0, fixture.Refresh.Calls); await fixture.AssertNoMutationsAsync();
     }
@@ -263,6 +263,9 @@ public class DashboardTests
                 services.AddSingleton<IAppSettingsWriter>(provider => provider.GetRequiredService<AppSettingsService>());
                 services.AddSingleton<ISolarHistoryService, HistoryService>();
                 services.AddSingleton<IExportSalesService>(new SalesService(sales));
+                services.AddSingleton<EnergyBalanceService>();
+                services.Configure<SolarSalesOptions>(value => value.TimeZoneId = "Europe/Warsaw");
+                services.Configure<GridPurchaseOptions>(_ => { });
                 services.Configure<InverterConnectionOptions>(options => options.DeviceKey = "test-device");
                 services.AddOptions<SolarEstimateOptions>();
                 services.AddSingleton<ISolarRadiationSource, UnusedRadiationSource>();

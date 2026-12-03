@@ -2696,5 +2696,22 @@
   "Hours with available prices": "Години з доступними цінами",
   "Positive export without complete prices is excluded from the value estimate.": "Додатний експорт без повного набору цін не враховується в оцінці вартості.",
   "Some completed hours are missing prices in SmartSolar.": "Для деяких завершених годин у SmartSolar немає цін.",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Для деяких завершених годин у SmartSolar немає цін. Вартість додатного експорту за ці години розрахувати неможливо."
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Для деяких завершених годин у SmartSolar немає цін. Вартість додатного експорту за ці години розрахувати неможливо.",
+  "A partial balance includes only hours with readings and a known export value.": "Частковий баланс враховує лише години з показами та відомою вартістю віддачі.",
+  "Add purchase rates to estimate your net cost.": "Вкажіть тариф купівлі, щоб розрахувати баланс.",
+  "Covered hours only": "Лише години з даними",
+  "Electricity purchase rates": "Тариф купівлі електроенергії",
+  "Energy balance": "Баланс",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "Вкажіть коректні невід’ємні ставки або залиште поля порожніми.",
+  "Estimated net cost": "Розрахунковий баланс",
+  "Fixed fees": "Фіксовані платежі",
+  "Fixed purchase price per kWh, gross": "Фіксована ціна купівлі за кВт·год, з ПДВ",
+  "Gross grid import": "Імпорт із мережі до взаємозаліку",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Включіть змінні платежі за розподіл у ціну за кВт·год, а не у фіксовану частину. Невідомі ставки залиште порожніми.",
+  "Monthly fixed fees, gross": "Фіксовані платежі на місяць, з ПДВ",
+  "Purchase cost": "Вартість купівлі",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Після початку договору на віддачу купівля розраховується після погодинного взаємозаліку. Щомісячні фіксовані платежі розподіляються за місцевими календарними днями.",
+  "Purchased from grid": "Куплено з мережі",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Це оцінка за даними інвертора, а не сума до сплати. Постачальник зараховує депозит лише за відповідними платежами за енергію, а не за розподіл або фіксовані послуги.",
+  "Today’s energy balance": "Розрахунковий баланс сьогодні"
 }

@@ -12,7 +12,7 @@ internal static class SettingsSchema
     private static readonly IReadOnlyDictionary<string, Type> RuntimeTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
         [PollingOptions.Section] = typeof(PollingOptions), [DisplayOptions.Section] = typeof(DisplayOptions),
-        [SolarEstimateOptions.Section] = typeof(SolarEstimateOptions), [SolarSalesOptions.Section] = typeof(SolarSalesOptions)
+        [SolarEstimateOptions.Section] = typeof(SolarEstimateOptions), [SolarSalesOptions.Section] = typeof(SolarSalesOptions), [GridPurchaseOptions.Section] = typeof(GridPurchaseOptions)
     };
     private static readonly ConcurrentDictionary<(string Section, Type Type), IReadOnlyList<SettingProperty>> Cache = new();
     private static readonly ConcurrentDictionary<(string Section, Type Type), IReadOnlyList<SettingProperty>> EffectivePropertiesCache = new();

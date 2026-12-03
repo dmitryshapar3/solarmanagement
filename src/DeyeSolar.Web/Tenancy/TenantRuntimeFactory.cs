@@ -70,6 +70,7 @@ public sealed class TenantRuntimeFactory(DbContextOptions<DeyeSolarDbContext> da
         services.Configure<DisplayOptions>(configuration.GetSection("Display"));
         services.Configure<SolarEstimateOptions>(configuration.GetSection(SolarEstimateOptions.Section));
         services.Configure<SolarSalesOptions>(configuration.GetSection(SolarSalesOptions.Section));
+        services.Configure<GridPurchaseOptions>(configuration.GetSection(GridPurchaseOptions.Section));
 
         services.AddSingleton(integrationExecutor);
         services.AddSingleton(integrationSecrets);
@@ -101,6 +102,7 @@ public sealed class TenantRuntimeFactory(DbContextOptions<DeyeSolarDbContext> da
         services.AddSingleton<IExportPriceSource, ConfiguredExportPriceSource>();
         services.AddSingleton<ExportSalesService>();
         services.AddSingleton<IExportSalesService>(provider => provider.GetRequiredService<ExportSalesService>());
+        services.AddSingleton<EnergyBalanceService>();
         services.AddSingleton<ExportSalesRecovery>();
         services.AddSingleton<PvHistoryRecovery>();
         services.AddSingleton<ISocketController>(provider => provider.GetRequiredService<DynamicSocketGateway>());

@@ -102,6 +102,57 @@ public sealed class EnergyFiltersBrowserTests
         }
     }
 
+    [SqlServerFact]
+    public async Task BalanceKeepsFiltersAndUsesPersistedRatesOnPhoneAndDashboard()
+    {
+        await using var app = await BrowserBillingTests.ProductionApp.StartAsync(configureSolar: true);
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
+        await using var context = await browser.NewContextAsync(new() { Locale = "en-US", ViewportSize = new() { Width = 390, Height = 844 } });
+        await context.RouteAsync("**/*", route => route.Request.Url.StartsWith(app.Address, StringComparison.Ordinal) ? route.ContinueAsync() : route.AbortAsync());
+        var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(20_000);
+        await page.GotoAsync(app.Address + "/signin?mode=password");
+        await page.GetByLabel("Username, email or phone", new() { Exact = true }).FillAsync("billing-browser@example.test");
+        await page.GetByLabel("Password", new() { Exact = true }).FillAsync("Browser billing password 42!");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(app.Address + "/");
+        await Assertions.Expect(page.GetByTestId("today-energy-balance")).ToBeVisibleAsync();
+        var renders = new BlazorRenderObserver(page);
+        await renders.RunAsync(() => page.GotoAsync(app.Address + "/settings"), requireNewCircuit: true);
+        var monthly = page.GetByLabel("Monthly fixed fees, gross", new() { Exact = true });
+        var variable = page.GetByLabel("Fixed purchase price per kWh, gross", new() { Exact = true });
+        await Assertions.Expect(monthly).ToHaveValueAsync("");
+        await Assertions.Expect(variable).ToHaveValueAsync("");
+        await Assertions.Expect(page.GetByText("Total installed capacity: 2.00 kWp", new() { Exact = true })).ToBeVisibleAsync();
+        await renders.RunAsync(() => monthly.FillAsync("31.00"));
+        await Assertions.Expect(monthly).ToHaveValueAsync("31.00");
+        await renders.RunAsync(() => variable.FillAsync("1.234567"));
+        await renders.RunAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Save changes", Exact = true }).ClickAsync());
+        await Assertions.Expect(page.GetByText("Installation settings saved.", new() { Exact = true })).ToBeVisibleAsync();
+        await renders.RunAsync(() => page.ReloadAsync(), requireNewCircuit: true);
+        await Assertions.Expect(monthly).ToHaveValueAsync("31");
+        await Assertions.Expect(variable).ToHaveValueAsync("1.234567");
+
+        var previousMonth = DateTime.UtcNow.AddMonths(-1).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+        await renders.RunAsync(() => page.GotoAsync(app.Address + "/energy/export?period=month&date=" + previousMonth + "-01"), requireNewCircuit: true);
+        await renders.RunAsync(() => page.Locator("nav.segments").GetByRole(AriaRole.Link, new() { Name = "Energy balance", Exact = true }).ClickAsync());
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/energy/balance\\?period=month&date=" + previousMonth + "-01"));
+        await Assertions.Expect(page.GetByTestId("energy-period-filters").GetByLabel("Date", new() { Exact = true })).ToHaveValueAsync(previousMonth);
+        await Assertions.Expect(page.GetByTestId("balance-fixed")).ToContainTextAsync("31.00");
+        await Assertions.Expect(page.GetByTestId("balance-purchased")).ToContainTextAsync("-");
+        await Assertions.Expect(page.GetByTestId("balance-total")).ToContainTextAsync("-");
+        var csvLink = await page.GetByRole(AriaRole.Link, new() { Name = "Download CSV", Exact = true }).GetAttributeAsync("href");
+        Assert.NotNull(csvLink);
+        var csv = await context.APIRequest.GetAsync(app.Address + csvLink);
+        Assert.True(csv.Ok);
+        Assert.Contains("estimated_net_cost_covered_hours_pln", await csv.TextAsync());
+        await renders.RunAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Value", Exact = true }).ClickAsync());
+        await Assertions.Expect(page.GetByRole(AriaRole.Img, new() { Name = "Estimated net cost", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+    }
+
     private sealed class BlazorRenderObserver
     {
         private IWebSocket? _currentSocket;

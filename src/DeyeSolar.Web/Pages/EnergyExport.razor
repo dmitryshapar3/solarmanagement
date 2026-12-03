@@ -6,7 +6,7 @@
 @inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarSalesOptions> SalesOptions
 @implements IAsyncDisposable
 <PageTitle>@T["Export"] · SmartSolar</PageTitle><PageHeader Title="@T["Energy"]" Subtitle="@T["Your grid export and its estimated value"]"><UiButton Icon="download" Href="@CsvUrl">@T["Download CSV"]</UiButton></PageHeader>
-<div class="toolbar"><nav class="segments" aria-label="@T["Energy"]"><NavLink href="@_window.Url("/energy")" Match="NavLinkMatch.All">@T["Production"]</NavLink><NavLink href="@_window.Url("/energy/export")">@T["Export"]</NavLink></nav></div>
+<EnergyTabs Selection="_window" />
 <EnergyPeriodFilters Selection="_window" Today="Today" SelectionChanged="ChangeWindow" />
 @if(_window.LastDate>Today) { <div class="banner" role="status">@T["Future export and value are unavailable until measured. View the generation forecast on the Production tab."]</div> }
 @if(_error is not null){<UiState Kind="error" Title="@T["Export could not be loaded"]" Message="@T.Translate(_error)"/>}

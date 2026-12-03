@@ -38,6 +38,7 @@ public static class TenantRequestServices
         Add<IExportPriceStore>(services);
         Add<IExportPriceSource>(services);
         Add<IExportSalesService>(services);
+        Add<EnergyBalanceService>(services);
         Add<ISocketController>(services);
         Add<ISocketInventoryService>(services);
         Add<ISolarRadiationSource>(services);
@@ -69,6 +70,7 @@ public static class TenantRequestServices
         AddOptions<DisplayOptions>(services);
         AddOptions<SolarEstimateOptions>(services);
         AddOptions<SolarSalesOptions>(services);
+        AddOptions<GridPurchaseOptions>(services);
         services.AddHostedService<TenantRuntimeWorker>();
         services.AddHostedService<TenantHistoryRecoveryWorker>();
         return services;

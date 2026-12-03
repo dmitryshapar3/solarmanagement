@@ -140,6 +140,31 @@ public sealed class PanelLayoutSettingsTests
         Assert.Equal(changeRow ? 1 : 3, saved.Roof1PanelsPerRow);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PurchaseSettingsAreTenantOwnedAndSupportExactValuesOmissionAndExplicitClear(bool installationApi)
+    {
+        await using var fixture = await Fixture.Create();
+        Assert.Null((await fixture.Legacy.LoadAsync()).GridPurchase!.PricePlnPerKwh);
+        var tariff = new GridPurchaseOptions { MonthlyFeePln = 39.43m, PricePlnPerKwh = 1.078921m };
+        await fixture.Save(installationApi, Site() with { GridPurchase = tariff });
+        Assert.Equal(tariff, (await fixture.Legacy.LoadAsync()).GridPurchase);
+        Assert.Equal(tariff, (await fixture.Installation.LoadAsync()).Site.GridPurchase);
+
+        // A legacy client doesn't send the section. Leaving a field blank in the new form is explicit.
+        await fixture.Save(installationApi, Site());
+        Assert.Equal(tariff, (await fixture.Legacy.LoadAsync()).GridPurchase);
+        await fixture.Save(installationApi, Site() with { GridPurchase = tariff with { MonthlyFeePln = null } });
+        var loaded = (await fixture.Installation.LoadAsync()).Site.GridPurchase!;
+        Assert.Null(loaded.MonthlyFeePln);
+        Assert.Equal(tariff.PricePlnPerKwh, loaded.PricePlnPerKwh);
+        var before = await fixture.Rows();
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Save(installationApi,
+            Site() with { GridPurchase = tariff with { PricePlnPerKwh = -1m } }));
+        Assert.Equal(before.OrderBy(pair => pair.Key), (await fixture.Rows()).OrderBy(pair => pair.Key));
+    }
+
     private static SiteSettingsDto Site() => new(new(50, 20, "Fictional panel site", "UTC", 5, 3, 25, 30, 230, 50), new("2026-10-01", "UTC", false));
 
     private sealed class Fixture(SqliteConnection connection, Factory factory, AppSettingsService settings, SiteSettingsService legacy,

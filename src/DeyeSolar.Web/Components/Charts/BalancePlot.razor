@@ -1,0 +1,91 @@
+@using DeyeSolar.Web.Services
+@inject IJSRuntime JS
+@if (Data.Buckets.Count > 0)
+{
+    var selected = Data.Buckets[Math.Clamp(SelectedIndex, 0, Data.Buckets.Count - 1)];
+    var scale = ExportChartGeometry.Scale(Data.Buckets.Select(bucket => (Amount(bucket), _money && bucket.NetPln is null ? bucket.KnownNetPln : null)));
+    var count = Data.Buckets.Count;
+    var step = ExportChartGeometry.Step(count);
+    var baseline = scale.Y(0);
+    <div class="chart-readout" aria-live="polite">
+        <time datetime="@selected.Start.ToString("O")">@T.Time(selected.Start, Data.Sales.TimeZoneId, LabelFormat)</time>
+        <strong>@T.Number(Amount(selected) ?? (_money ? selected.KnownNetPln : null)) @(_money ? "PLN" : "kWh")</strong>
+        <span>@(selected.IsPartial ? T["Covered hours only"] : T["Completed hours only"])</span>
+    </div>
+    <div class="toolbar">
+        <span class="legend"><i style="background:var(--solar)"></i>@(_money ? T["Estimated net cost"] : T["Purchased from grid"])</span>
+        <div class="segments" aria-label="@T["Chart metric"]">
+            <button type="button" class="@(!_money ? "selected" : null)" aria-pressed="@(!_money ? "true" : "false")" @onclick="() => _money = false">@T["Energy"]</button>
+            <button type="button" class="@(_money ? "selected" : null)" aria-pressed="@(_money ? "true" : "false")" @onclick="() => _money = true">@T["Value"]</button>
+        </div>
+    </div>
+    <p class="sr-only">@T["Use left and right arrow keys to select an interval."]</p>
+    <svg @ref="_plot" class="data-plot" viewBox="0 0 920 280" role="img" tabindex="0"
+         aria-label="@(_money ? T["Estimated net cost"] : T["Purchased from grid"])"
+         @onkeydown="Key" @onpointermove="Pointer" @onpointerdown="PointerDown" @onpointerenter="Measure">
+        @for (var tick = 0; tick <= 4; tick++)
+        {
+            var value = scale.Minimum + (scale.Maximum - scale.Minimum) * tick / 4;
+            var y = scale.Y(value);
+            <line class="plot-grid" x1="48" x2="896" y1="@N(y)" y2="@N(y)" />
+            <g><text class="plot-axis" x="40" y="@N(y+4)" text-anchor="end">@value.ToString("0.##", T.Culture)</text></g>
+        }
+        <line class="plot-grid" x1="48" x2="896" y1="@N(baseline)" y2="@N(baseline)" />
+        @for (var i = 0; i < count; i++)
+        {
+            var bucket = Data.Buckets[i];
+            var x = ExportChartGeometry.X(i, count);
+            var width = Math.Max(2, step * .65);
+            var value = Amount(bucket) ?? (_money ? bucket.KnownNetPln : null);
+            @if (value is { } amount)
+            {
+                var y = scale.Y((double)amount);
+                <rect class="@(bucket.IsPartial ? "export-progress" : "export-bar")" x="@N(x-width/2)"
+                      y="@N(Math.Min(y,baseline))" width="@N(width)" height="@N(Math.Max(1,Math.Abs(y-baseline)))"
+                      data-testid="balance-bar" data-start="@bucket.Start.ToString("O")" />
+            }
+            @if (i % Math.Max(1, count/6) == 0 || i == count - 1)
+            {
+                <g><text class="plot-axis" x="@N(x)" y="258" text-anchor="middle">@T.Time(bucket.Start, Data.Sales.TimeZoneId, AxisFormat)</text></g>
+            }
+        }
+        <line class="plot-cursor" x1="@N(ExportChartGeometry.X(Math.Clamp(SelectedIndex, 0, count - 1), count))"
+              x2="@N(ExportChartGeometry.X(Math.Clamp(SelectedIndex, 0, count - 1), count))" y1="28" y2="232" />
+    </svg>
+}
+
+@code {
+    [Parameter, EditorRequired] public EnergyBalanceResult Data { get; set; } = default!;
+    [Parameter] public int SelectedIndex { get; set; }
+    [Parameter] public EventCallback<int> SelectedIndexChanged { get; set; }
+    private ElementReference _plot;
+    private bool _money;
+    private double _left, _width;
+    private string LabelFormat => Data.Sales.Request.Period == ExportSalesPeriod.Day ? "HH:mm zzz"
+        : Data.Sales.Request.Period == ExportSalesPeriod.Year ? "MMM yyyy" : "d MMM yyyy";
+    private string AxisFormat => Data.Sales.Request.Period == ExportSalesPeriod.Day ? "HH"
+        : Data.Sales.Request.Period == ExportSalesPeriod.Year ? "MMM" : "d MMM";
+    private decimal? Amount(EnergyBalanceBucket bucket) => _money ? bucket.NetPln : bucket.PurchasedKwh;
+    private static string N(double value) => ChartGeometry.Number(value);
+    protected override async Task OnAfterRenderAsync(bool first) { if (first) await Measure(); }
+    private async Task Measure()
+    {
+        try
+        {
+            var bounds = await JS.InvokeAsync<double[]>("smartSolar.bounds", _plot);
+            if (bounds?.Length == 2) { _left = bounds[0]; _width = bounds[1]; }
+        }
+        catch (JSException) { }
+    }
+    private async Task PointerDown(PointerEventArgs e) { await Measure(); await Pointer(e); }
+    private Task Pointer(PointerEventArgs e) => _width > 0
+        ? Select((int)Math.Floor(((e.ClientX - _left) * 920 / _width - 48) / ExportChartGeometry.Step(Data.Buckets.Count)))
+        : Task.CompletedTask;
+    private Task Key(KeyboardEventArgs e) => e.Key switch
+    {
+        "ArrowLeft" => Select(SelectedIndex - 1), "ArrowRight" => Select(SelectedIndex + 1),
+        "Home" => Select(0), "End" => Select(Data.Buckets.Count - 1), _ => Task.CompletedTask
+    };
+    private Task Select(int index) => Data.Buckets.Count == 0 ? Task.CompletedTask
+        : SelectedIndexChanged.InvokeAsync(Math.Clamp(index, 0, Data.Buckets.Count - 1));
+}

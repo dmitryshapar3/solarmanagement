@@ -2696,5 +2696,22 @@
   "Hours with available prices": "Uren met beschikbare prijzen",
   "Positive export without complete prices is excluded from the value estimate.": "Positieve teruglevering zonder volledige prijsgegevens telt niet mee in de geschatte waarde.",
   "Some completed hours are missing prices in SmartSolar.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren.",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren. De waarde van positieve teruglevering in die uren kan niet worden berekend."
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren. De waarde van positieve teruglevering in die uren kan niet worden berekend.",
+  "A partial balance includes only hours with readings and a known export value.": "Een gedeeltelijk saldo telt alleen uren met metingen en een bekende terugleverwaarde mee.",
+  "Add purchase rates to estimate your net cost.": "Voer inkooptarieven in om de nettokosten te schatten.",
+  "Covered hours only": "Alleen uren met gegevens",
+  "Electricity purchase rates": "Inkooptarieven voor stroom",
+  "Energy balance": "Energiebalans",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "Voer geldige, niet-negatieve inkooptarieven in of laat de velden leeg.",
+  "Estimated net cost": "Geschatte nettokosten",
+  "Fixed fees": "Vaste kosten",
+  "Fixed purchase price per kWh, gross": "Vaste inkoopprijs per kWh, inclusief btw",
+  "Gross grid import": "Bruto netafname",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Neem verbruiksafhankelijke distributiekosten op in de prijs per kWh, niet in de maandkosten. Laat onbekende tarieven leeg.",
+  "Monthly fixed fees, gross": "Vaste maandkosten, inclusief btw",
+  "Purchase cost": "Inkoopkosten",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Na ingang van het teruglevercontract telt de nettoafname per uur. Maandelijkse vaste kosten worden verdeeld over lokale kalenderdagen.",
+  "Purchased from grid": "Van het net gekocht",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Dit is een schatting met omvormergegevens, niet het te betalen bedrag. De leverancier gebruikt het prosumententegoed voor in aanmerking komende energiekosten, niet voor distributie of vaste kosten.",
+  "Today’s energy balance": "Energiebalans van vandaag"
 }

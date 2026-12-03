@@ -1,0 +1,11 @@
+@using DeyeSolar.Web.Services
+<div class="toolbar">
+    <nav class="segments" aria-label="@T["Energy"]">
+        <NavLink href="@Selection.Url("/energy")" Match="NavLinkMatch.All">@T["Production"]</NavLink>
+        <NavLink href="@Selection.Url("/energy/export")" Match="NavLinkMatch.All">@T["Export"]</NavLink>
+        <NavLink href="@Selection.Url("/energy/balance")" Match="NavLinkMatch.All">@T["Energy balance"]</NavLink>
+    </nav>
+</div>
+@code {
+    [Parameter, EditorRequired] public EnergyPeriodSelection Selection { get; set; }
+}

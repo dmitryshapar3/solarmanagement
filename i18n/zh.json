@@ -2696,5 +2696,22 @@
   "Hours with available prices": "有价格的小时数",
   "Positive export without complete prices is excluded from the value estimate.": "缺少完整价格的正值上网电量不计入金额估算。",
   "Some completed hours are missing prices in SmartSolar.": "SmartSolar 中部分已结束小时缺少价格。",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar 中部分已结束小时缺少价格，无法计算这些小时正值上网电量的金额。"
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar 中部分已结束小时缺少价格，无法计算这些小时正值上网电量的金额。",
+  "A partial balance includes only hours with readings and a known export value.": "部分结算仅包含有读数且上网电价已知的时段。",
+  "Add purchase rates to estimate your net cost.": "请输入购电费率以估算净成本。",
+  "Covered hours only": "仅含有数据的时段",
+  "Electricity purchase rates": "购电费率",
+  "Energy balance": "电费结算",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "请输入有效的非负购电费率，或留空。",
+  "Estimated net cost": "预计净成本",
+  "Fixed fees": "固定费用",
+  "Fixed purchase price per kWh, gross": "每千瓦时固定购电价格（含税）",
+  "Gross grid import": "电网总购电量（抵扣前）",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "按用量计收的配电费计入每千瓦时电价，而非月费。未知费率请留空。",
+  "Monthly fixed fees, gross": "每月固定费用（含税）",
+  "Purchase cost": "购电成本",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "上网合约生效后，购电成本按每小时净购电量计算。每月固定费用按本地日历天数分摊。",
+  "Purchased from grid": "从电网购电",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "这是根据逆变器数据做出的估算，不是应付金额。供应商将产消者抵扣额用于符合条件的电能费用，而非配电费或固定费用。",
+  "Today’s energy balance": "今日电费结算"
 }

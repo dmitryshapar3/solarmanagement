@@ -2696,5 +2696,22 @@
   "Hours with available prices": "価格が取得できた時間数",
   "Positive export without complete prices is excluded from the value estimate.": "必要な価格がそろっていない正味売電量は、金額の見積もりに含まれません。",
   "Some completed hours are missing prices in SmartSolar.": "SmartSolar では一部の終了済み時間帯の価格が取得されていません。",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar では一部の終了済み時間帯の価格が取得されていないため、その時間帯の正味売電額を算出できません。"
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar では一部の終了済み時間帯の価格が取得されていないため、その時間帯の正味売電額を算出できません。",
+  "A partial balance includes only hours with readings and a known export value.": "部分収支に含まれるのは、測定値と売電価値が分かる時間帯のみです。",
+  "Add purchase rates to estimate your net cost.": "買電料金を登録すると、実質費用を見積もれます。",
+  "Covered hours only": "データがある時間帯のみ",
+  "Electricity purchase rates": "買電料金",
+  "Energy balance": "電力収支",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "有効なゼロ以上の買電料金を入力するか、空欄のままにしてください。",
+  "Estimated net cost": "推定実質費用",
+  "Fixed fees": "固定料金",
+  "Fixed purchase price per kWh, gross": "買電固定単価（kWh、税込）",
+  "Gross grid import": "相殺前の総買電量",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "従量制の配電料金は月額ではなく kWh 単価に含めます。不明な料金は空欄にしてください。",
+  "Monthly fixed fees, gross": "月額固定料金（税込）",
+  "Purchase cost": "買電費用",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "売電契約開始後は各時間の正味買電量で計算します。月額固定料金は現地の暦日で按分します。",
+  "Purchased from grid": "系統からの買電",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "インバーターに基づく見積もりであり、請求額ではありません。供給会社は発電者クレジットを対象の電力量料金に適用し、配電料金や固定料金には適用しません。",
+  "Today’s energy balance": "今日の電力収支"
 }

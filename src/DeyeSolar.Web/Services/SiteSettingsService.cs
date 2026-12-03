@@ -25,7 +25,7 @@ public sealed record SalesSiteSettings(string ContractStartDate, string TimeZone
     public static SalesSiteSettings From(SolarSalesOptions sales) => new(sales.ContractStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         sales.TimeZoneId, sales.PayNegativePrices, sales.PriceSource, sales.ManualPricePlnPerKwh, sales.PriceFeedUrl);
 }
-public sealed record SiteSettingsDto(SolarSiteSettings SolarEstimate, SalesSiteSettings SolarSales, string SelectedDeviceSn = "");
+public sealed record SiteSettingsDto(SolarSiteSettings SolarEstimate, SalesSiteSettings SolarSales, string SelectedDeviceSn = "", GridPurchaseOptions? GridPurchase = null);
 
 public sealed class SiteSettingsService(IAppSettingsReader settings, IAppSettingsWriter writer, IOptionsMonitor<InverterConnectionOptions> inverter,
     IInverterDataSource source)
@@ -45,7 +45,7 @@ public sealed class SiteSettingsService(IAppSettingsReader settings, IAppSetting
         return new(new(solar.Latitude, solar.Longitude, solar.LocationLabel, solar.TimeZoneId,
             solar.Roof1Kwp, solar.Roof2Kwp, solar.Roof1Tilt, solar.Roof2Tilt, solar.Roof1Azimuth, solar.Roof2Azimuth,
             confirmed, confirmed ? selectedSn : "", solar.Roof1PanelCount, solar.Roof2PanelCount, solar.Roof1PanelsPerRow, solar.Roof2PanelsPerRow),
-            SalesSiteSettings.From(sales), selectedSn);
+            SalesSiteSettings.From(sales), selectedSn, await settings.LoadSectionAsync<GridPurchaseOptions>(GridPurchaseOptions.Section));
     }
     public static bool TryValidate(SiteSettingsDto? draft, out string message)
     {
@@ -60,6 +60,8 @@ public sealed class SiteSettingsService(IAppSettingsReader settings, IAppSetting
             solar.Roof1Tilt, solar.Roof2Tilt, solar.Roof1Azimuth, solar.Roof2Azimuth);
         if (!geometry.IsValid || geometry.TotalKwp > 10000) return false;
         if (!TryValidatePanelLayout(solar, out message)) return false;
+        if (draft.GridPurchase is { } purchase && !purchase.IsValid())
+        { message = "Enter valid nonnegative electricity purchase rates, or leave them blank."; return false; }
         if (!DateOnly.TryParseExact(sales.ContractStartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var date) || date.Year < 2000)
         { message = "Enter a contract start date from 2000 onwards as YYYY-MM-DD."; return false; }
@@ -101,11 +103,13 @@ public sealed class SiteSettingsService(IAppSettingsReader settings, IAppSetting
         if (suppliedSales.ManualPricePlnPerKwh.HasValue) salesPatch[nameof(SolarSalesOptions.ManualPricePlnPerKwh)] = suppliedSales.ManualPricePlnPerKwh.Value;
         if (suppliedSales.PriceFeedUrl is not null) salesPatch[nameof(SolarSalesOptions.PriceFeedUrl)] = suppliedSales.PriceFeedUrl;
         // Save only supplied editable properties; omitted pricing, model assumptions and server keys remain in place.
-        await writer.SaveSectionsAsync(new Dictionary<string, object>
+        var sections = new Dictionary<string, object>
         {
             [SolarEstimateOptions.Section] = SolarPatch(suppliedSolar, selectedSn),
             [SolarSalesOptions.Section] = new AppSettingsPatch(salesPatch)
-        });
+        };
+        if (draft.GridPurchase is not null) sections[GridPurchaseOptions.Section] = draft.GridPurchase;
+        await writer.SaveSectionsAsync(sections);
     }
     internal static AppSettingsPatch SolarPatch(SolarSiteSettings solar, string selectedKey)
     {

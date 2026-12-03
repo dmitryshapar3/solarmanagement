@@ -229,7 +229,7 @@ public class BrowserBillingTests
             });
         }
 
-        public static async Task<ProductionApp> StartAsync(bool enableApple = false)
+        public static async Task<ProductionApp> StartAsync(bool enableApple = false, bool configureSolar = false)
         {
             var database = await SqlServerTestDatabase.CreateAsync("SolarBrowserBilling");
             var options = database.Options;
@@ -240,7 +240,7 @@ public class BrowserBillingTests
             try
             {
                 Directory.CreateDirectory(directory);
-                await SeedAsync(options, connection.ConnectionString);
+                await SeedAsync(options, connection.ConnectionString, configureSolar);
                 if (enableApple)
                 {
                     // EF-created SQL databases may use row-versioned reads. This fixture needs a real blocked reader.
@@ -368,7 +368,7 @@ public class BrowserBillingTests
             }
         }
 
-        private static async Task SeedAsync(DbContextOptions<DeyeSolarDbContext> options, string connectionString)
+        private static async Task SeedAsync(DbContextOptions<DeyeSolarDbContext> options, string connectionString, bool configureSolar)
         {
             await using (var db = new DeyeSolarDbContext(options))
             {
@@ -400,7 +400,7 @@ public class BrowserBillingTests
             foreach (var id in new[] { InstallationId, NeighbourId })
             {
                 await using var db = new DeyeSolarDbContext(options, id);
-                db.AppSettings.AddRange(new AppSetting { Section = "SolarEstimate", Key = "Roof1Kwp", Value = "0" },
+                db.AppSettings.AddRange(new AppSetting { Section = "SolarEstimate", Key = "Roof1Kwp", Value = configureSolar && id == InstallationId ? "2" : "0" },
                     new AppSetting { Section = "SolarEstimate", Key = "Roof2Kwp", Value = "0" },
                     new AppSetting { Section = "Polling", Key = "IntervalSeconds", Value = "600" });
                 if (id == NeighbourId)

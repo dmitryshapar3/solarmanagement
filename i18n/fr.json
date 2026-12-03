@@ -2696,5 +2696,22 @@
   "Hours with available prices": "Heures avec des prix disponibles",
   "Positive export without complete prices is excluded from the value estimate.": "Les injections positives sans prix complets sont exclues de l’estimation de la valeur.",
   "Some completed hours are missing prices in SmartSolar.": "Il manque des prix dans SmartSolar pour certaines heures terminées.",
-  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Il manque des prix dans SmartSolar pour certaines heures terminées. Les injections positives de ces heures ne peuvent pas être valorisées."
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Il manque des prix dans SmartSolar pour certaines heures terminées. Les injections positives de ces heures ne peuvent pas être valorisées.",
+  "A partial balance includes only hours with readings and a known export value.": "Le bilan partiel ne retient que les heures avec relevés et valeur d’export connue.",
+  "Add purchase rates to estimate your net cost.": "Renseignez les tarifs d’achat pour estimer le coût net.",
+  "Covered hours only": "Heures documentées uniquement",
+  "Electricity purchase rates": "Tarifs d’achat d’électricité",
+  "Energy balance": "Bilan énergétique",
+  "Enter valid nonnegative electricity purchase rates, or leave them blank.": "Saisissez des tarifs d’achat valides et non négatifs, ou laissez les champs vides.",
+  "Estimated net cost": "Coût net estimé",
+  "Fixed fees": "Frais fixes",
+  "Fixed purchase price per kWh, gross": "Prix d’achat fixe par kWh, TTC",
+  "Gross grid import": "Import brut du réseau",
+  "Include usage-based distribution charges in the price per kWh, not in the monthly fees. Leave unknown rates blank.": "Incluez les frais de distribution variables dans le prix par kWh, pas dans les frais mensuels. Laissez les tarifs inconnus vides.",
+  "Monthly fixed fees, gross": "Frais fixes mensuels, TTC",
+  "Purchase cost": "Coût d’achat",
+  "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Après le début du contrat d’export, le coût d’achat utilise l’import net horaire. Les frais fixes mensuels sont répartis par jour civil local.",
+  "Purchased from grid": "Acheté au réseau",
+  "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Cette estimation utilise l’onduleur, ce n’est pas le montant dû. Le fournisseur impute le crédit prosommateur aux frais d’énergie admissibles, pas aux frais fixes ou de distribution.",
+  "Today’s energy balance": "Bilan énergétique du jour"
 }
