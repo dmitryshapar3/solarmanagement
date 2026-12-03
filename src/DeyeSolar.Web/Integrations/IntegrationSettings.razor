@@ -20,6 +20,7 @@ else{@Editor}<div class="form-actions">@if(_flowCreated){<UiButton Variant="outl
 <UnsavedChangesGuard Dirty="@(!_busy&&_forms.Values.Any(f=>f.Dirty))"/>
 @code {
     private RenderFragment Editor => @<text>@if(Current is {} form){<UiCard Title="@form.Configuration.Instance.Name"><div class="form-stack"><p class="caption">@form.Provider.DisplayName</p>@if(form.Provider.ProviderId.Contains("shelly",StringComparison.OrdinalIgnoreCase)){<p class="field-hint">@T["In Shelly Cloud, open User settings → Authorization cloud key."]</p>}
+@if(!_flowOpen&&CanEnableDeyeHistory(form)){<div class="form-actions"><UiButton Variant="outline" OnClick="EnableDeyeHistory" Disabled="@(_busy||form.Dirty)">@T["Enable PV history recovery"]</UiButton></div>}
 @if(_actor.IsInRole("PlatformOperator")){<details><summary>@T["Platform provider version"]</summary><div class="form-stack"><div class="ui-field"><label>@T["Installed provider version"]</label><select value="@form.TargetPackageVersion" @onchange="e=>form.TargetPackageVersion=e.Value?.ToString()??string.Empty" disabled="@_busy">@foreach(var version in form.Versions){<option value="@version.PackageVersion" disabled="@(!Supported(version))">@version.PackageVersion</option>}</select></div><p class="caption">@T["Switching verifies saved settings. A successful switch discards the current draft."]</p><UiButton Variant="outline" OnClick="SwitchVersion" Disabled="@(_busy||form.TargetPackageVersion==form.Configuration.Instance.PackageVersion||!form.Versions.Any(v=>v.PackageVersion==form.TargetPackageVersion&&Supported(v)))">@T["Use selected version (discard draft)"]</UiButton></div></details>}
 @if(!Supported(form.Provider)){<div class="banner">@T["This provider requires a newer settings interface."]</div>@if(form.Configuration.Instance.Status=="enabled"){<UiButton Variant="critical" OnClick="ToggleEnabled" Disabled="_busy">@T["Disconnect"]</UiButton>}}
 else{var step=Steps(form)[form.StepIndex];var publicValues=PublicValues(form);@if(form.Provider.UiLayout is not null){<h3>@T.Format("Step {0} of {1}",form.StepIndex+1,Steps(form).Count) · @T.Translate(step.Title)</h3>@if(step.Instructions is not null){<p class="caption" style="white-space:pre-wrap">@T.Translate(step.Instructions)</p>}}
@@ -351,17 +352,32 @@ else{var step=Steps(form)[form.StepIndex];var publicValues=PublicValues(form);@i
         await SelectCore(id);
         _notice = T["Saved settings loaded."];
     });
+    private static bool CanEnableDeyeHistory(FormState form) => form.Configuration.Instance is
+        { ProviderId: "deye.cloud", PackageVersion: "1.0.4", Status: "enabled" }
+        && form.Versions.Any(version => version.ProviderId == "deye.cloud" && version.PackageVersion == "1.0.5" && Supported(version));
+
+    private Task EnableDeyeHistory() => Run(async () =>
+    {
+        if (Current is not { Dirty: false } form || !CanEnableDeyeHistory(form)) return;
+        await SwitchVersionCore(form, "1.0.5");
+    });
+
     private Task SwitchVersion() => Run(async () =>
     {
-        var form = Current!;
+        if (!_actor.IsInRole("PlatformOperator") || Current is not { } form) return;
+        await SwitchVersionCore(form, form.TargetPackageVersion);
+    });
+
+    private async Task SwitchVersionCore(FormState form, string targetVersion)
+    {
         var instance = form.Configuration.Instance;
         await Setup.SwitchPackageAsync(instance.Id, new(new(instance.Revision, instance.PackageVersion,
-            instance.PackageDigest, instance.DescriptorDigest), form.TargetPackageVersion), _actor, _lifetime.Token);
+            instance.PackageDigest, instance.DescriptorDigest), targetVersion), _actor, _lifetime.Token);
         _forms.Remove(instance.Id);
         await LoadCatalog();
         await SelectCore(instance.Id);
         _notice = T["Provider version changed. Saved settings loaded and the draft discarded."];
-    });
+    }
     private async Task Run(Func<Task> action)
     {
         if (_busy) return;
