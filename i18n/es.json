@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Tras el inicio del contrato de exportación, el coste se calcula con la importación neta horaria. Los cargos mensuales se prorratean por día natural local.",
   "Purchased from grid": "Comprado a la red",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Es una estimación del inversor, no el importe a pagar. El proveedor aplica el crédito de prosumidor a los cargos de energía admisibles, no a la distribución ni a los cargos fijos.",
-  "Today’s energy balance": "Balance energético de hoy"
+  "Today’s energy balance": "Balance energético de hoy",
+  "Switch off after the load stops": "Apagar cuando cese la carga",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Tras medir una carga superior a 10 W, el enchufe se apaga al pasar 5 minutos a 5 W o menos. Se necesitan lecturas de potencia recientes y con marca de tiempo.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Esta función se pausa si otra automatización de SmartSolar controla el enchufe. Comprueba que el equipo y el circuito estén preparados para la carga."
 }

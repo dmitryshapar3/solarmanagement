@@ -15,7 +15,10 @@ public sealed record SocketInventoryIssue(string DisplaySource, SocketInventoryI
 public sealed record SocketInventorySnapshot(IReadOnlyList<SocketDescriptor> Devices,
     IReadOnlyList<SocketInventoryIssue> Issues, DateTimeOffset RefreshedAt);
 public sealed record SocketState(SocketId DeviceId, SwitchState Power, Reachability Reachability,
-    Watts? CurrentPower, DateTimeOffset? ObservedAt, DateTimeOffset ReceivedAt);
+    Watts? CurrentPower, DateTimeOffset? ObservedAt, DateTimeOffset ReceivedAt)
+{
+    public DateTimeOffset? PowerObservedAt { get; init; }
+}
 public sealed record SetSocketPowerCommand(SocketCommandId CommandId, SwitchState DesiredState);
 public sealed record SocketCommandResult(SocketCommandId CommandId, SocketCommandStatus Status,
     SocketCommandRejection? Rejection, SocketState? ObservedState);

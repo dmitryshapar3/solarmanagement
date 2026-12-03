@@ -16,6 +16,7 @@ public static class IntegrationManagementEndpoints
         services.AddScoped<IIntegrationTestService, IntegrationTestService>();
         services.AddScoped<IDeviceLabelStore, AppSettingsDeviceLabelStore>();
         services.AddScoped<DeviceNameService>();
+        services.AddScoped<DeyeSolar.Web.Integrations.SocketIdleOffSettings>();
         services.AddScoped<SiteSettingsService>();
         return services;
     }

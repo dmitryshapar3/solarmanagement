@@ -91,8 +91,13 @@ public sealed class AqaraCloudProvider : SocketCloudProviderBase
                 lookup.TryGetValue("0.12.85", out var power);
                 var online = Number(device, "state") switch { 0 => (bool?)false, 1 => true, _ => null };
                 var on = String(state, "value") switch { "0" => (bool?)false, "1" => true, _ => null };
-                entries.Add(new(new(id, channel, on, online, canPower ? Watts(Number(power, "value")) : null,
-                    Timestamp(Number(state, "timeStamp"), true), DateTimeOffset.UtcNow), (String(device, "deviceName") ?? id) + (switches.Length > 1 ? " " + channel : ""), canPower,
+                var watts = canPower ? Watts(Number(power, "value")) : null;
+                var powerTime = Number(power, "timeStamp");
+                // query.resource.value returns the timestamp of each resource, including this verified watt sample.
+                entries.Add(new(new(id, channel, on, online, watts, Timestamp(Number(state, "timeStamp"), true), DateTimeOffset.UtcNow)
+                {
+                    PowerObservedAt = watts.HasValue && powerTime is { } time && decimal.Truncate(time) == time ? Timestamp(time, true) : null
+                }, (String(device, "deviceName") ?? id) + (switches.Length > 1 ? " " + channel : ""), canPower,
                     IntegrationJson.Element(new { model, resourceId = channel, circuit = "independent-channel", phases = (int?)null })));
             }
         }

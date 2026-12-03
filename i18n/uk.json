@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Після початку договору на віддачу купівля розраховується після погодинного взаємозаліку. Щомісячні фіксовані платежі розподіляються за місцевими календарними днями.",
   "Purchased from grid": "Куплено з мережі",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Це оцінка за даними інвертора, а не сума до сплати. Постачальник зараховує депозит лише за відповідними платежами за енергію, а не за розподіл або фіксовані послуги.",
-  "Today’s energy balance": "Розрахунковий баланс сьогодні"
+  "Today’s energy balance": "Розрахунковий баланс сьогодні",
+  "Switch off after the load stops": "Вимикати після припинення навантаження",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Після навантаження понад 10 Вт розетка вимкнеться, якщо потужність не перевищує 5 Вт протягом 5 хвилин. Потрібні свіжі показники потужності з позначкою часу.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Функція призупиняється, поки розеткою керує інша автоматизація SmartSolar. Перевірте, чи обладнання й електричне коло розраховані на це навантаження."
 }

@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.",
   "Purchased from grid": "Purchased from grid",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.",
-  "Today’s energy balance": "Today’s energy balance"
+  "Today’s energy balance": "Today’s energy balance",
+  "Switch off after the load stops": "Switch off after the load stops",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load."
 }

@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Po začátku smlouvy o přetocích se nákup počítá z čistého hodinového odběru. Měsíční pevné poplatky se rozpočítávají po místních kalendářních dnech.",
   "Purchased from grid": "Nakoupeno ze sítě",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Jde o odhad z měniče, nikoli částku k úhradě. Dodavatel uplatňuje kredit výrobce na způsobilé náklady na energii, ne na distribuci ani pevné poplatky.",
-  "Today’s energy balance": "Dnešní energetická bilance"
+  "Today’s energy balance": "Dnešní energetická bilance",
+  "Switch off after the load stops": "Vypnout po ukončení odběru",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Po naměření odběru nad 10 W se zásuvka vypne po 5 minutách při výkonu nejvýše 5 W. Jsou potřeba čerstvá měření výkonu s časovým údajem.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Funkce se pozastaví, pokud zásuvku řídí jiná automatizace SmartSolar. Zkontrolujte, že zařízení i obvod odpovídají zátěži."
 }

@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "Satış sözleşmesi başladıktan sonra alış maliyeti saatlik net şebeke alımına göre hesaplanır. Aylık sabit ücretler yerel takvim günlerine bölünür.",
   "Purchased from grid": "Şebekeden satın alınan",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "Bu, invertere dayalı bir tahmindir, ödenecek tutar değildir. Tedarikçi üretici-tüketici kredisini uygun enerji bedellerine uygular; dağıtım ve sabit ücretlere uygulamaz.",
-  "Today’s energy balance": "Bugünkü enerji dengesi"
+  "Today’s energy balance": "Bugünkü enerji dengesi",
+  "Switch off after the load stops": "Yük sona erdiğinde kapat",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "10 W üzerinde yük ölçüldükten sonra, güç 5 dakika boyunca 5 W veya altında kalırsa priz kapanır. Zaman damgalı güncel güç ölçümleri gerekir.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Prizi başka bir SmartSolar otomasyonu denetlediğinde bu özellik duraklatılır. Cihazın ve devrenin yüke uygun olduğunu kontrol edin."
 }

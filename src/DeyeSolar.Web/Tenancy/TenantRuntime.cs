@@ -154,6 +154,7 @@ public sealed class TenantRuntime : IAsyncDisposable
                 && !await billing.InstallationHasAccessAsync(InstallationId, operation.Token).ConfigureAwait(false))
             {
                 Resolve<DeviceStatusSnapshot>().Clear();
+                _provider.GetService<SocketIdleOffWorker>()?.Reset();
                 return;
             }
             await Resolve<InverterSelectionMonitor>().RefreshAsync(operation.Token).ConfigureAwait(false);
@@ -171,9 +172,25 @@ public sealed class TenantRuntime : IAsyncDisposable
                 {
                     var snapshot = Resolve<DeviceStatusSnapshot>();
                     var epoch = snapshot.Epoch;
-                    var devices = await Resolve<ISocketInventoryService>().RefreshDevicesAsync(operation.Token).ConfigureAwait(false);
-                    operation.Token.ThrowIfCancellationRequested();
-                    snapshot.TryUpdate(devices, epoch);
+                    var inventory = Resolve<ISocketInventoryService>();
+                    if (inventory is DynamicSocketGateway gateway && _provider.GetService<SocketIdleOffWorker>() is { } idle)
+                    {
+                        try
+                        {
+                            var batch = await gateway.RefreshForAutomationAsync(operation.Token).ConfigureAwait(false);
+                            operation.Token.ThrowIfCancellationRequested();
+                            if (snapshot.TryUpdate(batch.Devices, epoch))
+                                await idle.EvaluateAsync(batch.Observations, operation.Token).ConfigureAwait(false);
+                            else idle.Reset();
+                        }
+                        catch { idle.Reset(); throw; }
+                    }
+                    else
+                    {
+                        var devices = await inventory.RefreshDevicesAsync(operation.Token).ConfigureAwait(false);
+                        operation.Token.ThrowIfCancellationRequested();
+                        snapshot.TryUpdate(devices, epoch);
+                    }
                 }, "Socket discovery", operation.Token).ConfigureAwait(false);
             }
             if (now >= _nextSolar && TenantRuntimeOptions.HasSolarConfiguration(Resolve<IOptionsMonitor<SolarEstimateOptions>>().CurrentValue))

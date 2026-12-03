@@ -37,6 +37,7 @@ internal sealed class SocketInventoryReader(IIntegrationRegistry registry, ISmar
         var devices = new List<SocketDescriptor>();
         var displayDevices = new List<DevicePowerInfo>();
         var issues = new List<SocketInventoryIssue>();
+        var observations = new Dictionary<Guid, SocketBoundObservation>();
         foreach (var binding in bindings)
         {
             var capabilities = SocketCommandLifecycle.Capabilities(binding);
@@ -45,6 +46,8 @@ internal sealed class SocketInventoryReader(IIntegrationRegistry registry, ISmar
             {
                 var socket = await sockets.GetAsync(new(binding.Id), ct);
                 var state = await socket.ReadAsync(ct);
+                if (socket is IBoundSocket observed)
+                    observations[binding.Id] = new(state, binding.InstanceId, observed.Revision, observed.Generation);
                 devices.Add(new(new(binding.Id), displayName, capabilities, state.Reachability));
                 displayDevices.Add(new(binding.Id.ToString("D"), displayName, "Socket", state.Reachability == Reachability.Online,
                     state.Power == SwitchState.On, state.CurrentPower?.Value, state.Reachability == Reachability.Online && state.Power != SwitchState.Unknown
@@ -65,11 +68,19 @@ internal sealed class SocketInventoryReader(IIntegrationRegistry registry, ISmar
             if (epoch != _inventoryEpoch) throw new InvalidOperationException("Socket integrations changed during discovery.");
             // Pending or cancelled readers cannot suppress a successful refresh; completed newer results win.
             if (_inventory is { } current && current.Request > request) return current;
-            return _inventory = new(request, new(devices, issues, clock.GetUtcNow()), displayDevices);
+            return _inventory = new(request, new(devices, issues, clock.GetUtcNow()), displayDevices, observations);
         }
     }
     public Task<IReadOnlyList<DevicePowerInfo>> GetCachedDevicesAsync(CancellationToken ct) => InventoryAsync(false, ct);
     public Task<IReadOnlyList<DevicePowerInfo>> RefreshDevicesAsync(CancellationToken ct) => InventoryAsync(true, ct);
+    public async Task<SocketObservationBatch> RefreshForAutomationAsync(CancellationToken ct)
+    {
+        var current = await ReadCacheAsync(true, ct);
+        if (current.Snapshot.Issues.Count > 0 && current.DisplayDevices.All(d => !d.Online))
+            throw new InvalidOperationException("Socket integrations are unavailable. Previously registered devices have been retained.");
+        return new(current.DisplayDevices, current.Observations);
+    }
+
     private async Task<IReadOnlyList<DevicePowerInfo>> InventoryAsync(bool force, CancellationToken ct)
     {
         var inventory = await ReadCacheAsync(force, ct);
@@ -78,5 +89,15 @@ internal sealed class SocketInventoryReader(IIntegrationRegistry registry, ISmar
             throw new InvalidOperationException("Socket integrations are unavailable. Previously registered devices have been retained.");
         return result;
     }
-    private sealed record InventoryCache(long Request, SocketInventorySnapshot Snapshot, IReadOnlyList<DevicePowerInfo> DisplayDevices);
+    private sealed record InventoryCache(long Request, SocketInventorySnapshot Snapshot, IReadOnlyList<DevicePowerInfo> DisplayDevices, IReadOnlyDictionary<Guid, SocketBoundObservation> Observations);
 }
+
+
+internal interface IBoundSocket
+{
+    long Revision { get; }
+    long Generation { get; }
+}
+
+internal sealed record SocketBoundObservation(SocketState State, Guid InstanceId, long Revision, long Generation);
+internal sealed record SocketObservationBatch(IReadOnlyList<DevicePowerInfo> Devices, IReadOnlyDictionary<Guid, SocketBoundObservation> Observations);

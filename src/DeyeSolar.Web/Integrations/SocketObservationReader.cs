@@ -44,6 +44,10 @@ internal sealed class SocketObservationReader(IIntegrationRuntimeExecutor execut
         }
         return new(new(binding.Id), data.IsOn is null ? SwitchState.Unknown : data.IsOn.Value ? SwitchState.On : SwitchState.Off,
             data.Online is null ? Reachability.Unknown : data.Online.Value ? Reachability.Online : Reachability.Offline,
-            data.CurrentPowerWatts is { } watts ? new Watts(watts) : null, data.ObservedAt, clock.GetUtcNow());
+            data.CurrentPowerWatts is { } watts ? new Watts(watts) : null, data.ObservedAt, clock.GetUtcNow())
+        {
+            PowerObservedAt = data.CurrentPowerWatts.HasValue && data.PowerObservedAt is { } measured
+                && measured >= DateTimeOffset.UnixEpoch && measured <= clock.GetUtcNow() ? measured : null
+        };
     }
 }

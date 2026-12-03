@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "売電契約開始後は各時間の正味買電量で計算します。月額固定料金は現地の暦日で按分します。",
   "Purchased from grid": "系統からの買電",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "インバーターに基づく見積もりであり、請求額ではありません。供給会社は発電者クレジットを対象の電力量料金に適用し、配電料金や固定料金には適用しません。",
-  "Today’s energy balance": "今日の電力収支"
+  "Today’s energy balance": "今日の電力収支",
+  "Switch off after the load stops": "負荷が止まったらオフにする",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "10 W を超える負荷を測定した後、5 W 以下が 5 分間続くとオフになります。時刻情報付きの新しい電力測定値が必要です。",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "別の SmartSolar オートメーションがプラグを制御している間は停止します。機器と回路が負荷の定格を満たすことを確認してください。"
 }

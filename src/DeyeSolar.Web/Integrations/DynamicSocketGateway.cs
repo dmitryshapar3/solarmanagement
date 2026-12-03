@@ -29,6 +29,7 @@ public sealed class DynamicSocketGateway : ISmartSocketCatalog, ISocketCommandTr
         _commands.CommandCompleted += _inventory.Invalidate;
     }
     public void Invalidate() => _inventory.Invalidate();
+    internal Task<SocketObservationBatch> RefreshForAutomationAsync(CancellationToken ct) => _inventory.RefreshForAutomationAsync(ct);
     public Task<ISmartSocket> GetAsync(SocketId id, CancellationToken ct) => _commands.GetAsync(id, ct);
     public Task<ISmartSocket> GetForUserAsync(SocketId id, string userId, CancellationToken ct) => _commands.GetForUserAsync(id, userId, ct);
     public Task<ISmartSocket> GetForUserAsync(SocketId id, string userId, Func<CancellationToken, Task> authorizeCommand, CancellationToken ct)

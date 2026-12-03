@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "上网合约生效后，购电成本按每小时净购电量计算。每月固定费用按本地日历天数分摊。",
   "Purchased from grid": "从电网购电",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "这是根据逆变器数据做出的估算，不是应付金额。供应商将产消者抵扣额用于符合条件的电能费用，而非配电费或固定费用。",
-  "Today’s energy balance": "今日电费结算"
+  "Today’s energy balance": "今日电费结算",
+  "Switch off after the load stops": "负载停止后关闭",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "测得负载超过 10 W 后，若功率连续 5 分钟不超过 5 W，插座将关闭。需要带时间戳的最新功率测量值。",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "其他 SmartSolar 自动化控制插座时，本功能会暂停。请确认设备和电路适用于该负载。"
 }

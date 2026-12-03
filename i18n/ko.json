@@ -2713,5 +2713,8 @@
   "Purchase cost uses hourly net imports after the export contract starts. Monthly fixed fees are prorated by local calendar day.": "판매 계약이 시작되면 시간별 순구매량으로 비용을 계산합니다. 월 고정 요금은 현지 달력 일수에 따라 배분합니다.",
   "Purchased from grid": "전력망에서 구매",
   "This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.": "인버터 데이터에 따른 추정값이며 납부 금액이 아닙니다. 공급사는 프로슈머 크레딧을 해당 전력 요금에만 적용하고 배전 요금이나 고정 요금에는 적용하지 않습니다.",
-  "Today’s energy balance": "오늘의 전력 수지"
+  "Today’s energy balance": "오늘의 전력 수지",
+  "Switch off after the load stops": "부하가 멈추면 끄기",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "10 W를 초과하는 부하가 측정된 뒤 5 W 이하가 5분 동안 지속되면 플러그가 꺼집니다. 시각이 기록된 최신 전력 측정값이 필요합니다.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "다른 SmartSolar 자동화가 플러그를 제어하는 동안에는 이 기능이 중지됩니다. 장비와 회로가 해당 부하에 적합한지 확인하세요."
 }
