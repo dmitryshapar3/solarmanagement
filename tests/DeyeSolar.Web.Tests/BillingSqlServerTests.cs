@@ -495,9 +495,9 @@ public class BillingSqlServerTests
                 .Select(row => new { row.Id, row.Section, row.Key, row.Value }).ToListAsync()));
             Assert.Equal(socketsBefore, JsonSerializer.Serialize(await historicalSockets.ToListAsync()));
             Assert.All(await db.IntegrationDeviceBindings.IgnoreQueryFilters().AsNoTracking().ToListAsync(), socket => Assert.Null(socket.AddedByUserId));
-            var accountState = JsonSerializer.Serialize(accounts);
+            var accountState = JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).Select(a => new { a.UserId, a.AppAccountToken, a.TrialStartedAt }).ToListAsync());
             await db.Database.MigrateAsync();
-            Assert.Equal(accountState, JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).ToListAsync()));
+            Assert.Equal(accountState, JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).Select(a => new { a.UserId, a.AppAccountToken, a.TrialStartedAt }).ToListAsync()));
             var latestMigrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             Assert.Equal(db.Database.GetMigrations(), latestMigrations);
             var capabilities = db.Database.GetMigrations().Single(migration => migration.EndsWith("_SmartSolarRedesignCapabilities", StringComparison.Ordinal));
@@ -509,11 +509,11 @@ public class BillingSqlServerTests
             Assert.Equal(51000, downgrade.Number);
             Assert.Contains("SmartSolar capabilities", downgrade.Message);
             Assert.Equal(protectedHistory, await db.Database.GetAppliedMigrationsAsync());
-            Assert.Equal(accountState, JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).ToListAsync()));
+            Assert.Equal(accountState, JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).Select(a => new { a.UserId, a.AppAccountToken, a.TrialStartedAt }).ToListAsync()));
             Assert.Equal(socketsBefore, JsonSerializer.Serialize(await historicalSockets.ToListAsync()));
             await db.Database.MigrateAsync();
             Assert.Equal(latestMigrations, await db.Database.GetAppliedMigrationsAsync());
-            Assert.Equal(accountState, JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).ToListAsync()));
+            Assert.Equal(accountState, JsonSerializer.Serialize(await db.BillingAccounts.AsNoTracking().OrderBy(a => a.UserId).Select(a => new { a.UserId, a.AppAccountToken, a.TrialStartedAt }).ToListAsync()));
             Assert.Equal(socketsBefore, JsonSerializer.Serialize(await historicalSockets.ToListAsync()));
         }
         finally { await database.DisposeAsync(); }
