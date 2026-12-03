@@ -53,6 +53,22 @@ Signed notification data is verified before processing and is treated as an inva
 
 The reconciliation worker refreshes known subscriptions at startup and every 15 minutes. Cached paid access expires after one hour without a successful verified refresh, or at the subscription/grace expiration, whichever comes first. Transient transport, timeout and Apple service failures retain the last verified record but cannot refresh its age. A successful Apple API response with missing, foreign, malformed or unverifiable status immediately invalidates the matching account's cached grant; a later verified response can restore trust. The invalidation shares the transaction ownership and observation-order fences, so an old failed response cannot close a newer verified subscription. A malformed or foreign client receipt never triggers this server-status invalidation.
 
+## Operator-issued complimentary Premium
+
+An administrator with database access can grant paid-equivalent access to one verified Solar account by
+setting `BillingAccounts.OperatorPremiumGrantedAt` and `OperatorPremiumExpiresAt` together in UTC. Resolve
+the account using an exact, uniquely matched, confirmed email and update its billing row by immutable user ID.
+A null expiry means the grant is indefinite. Record both choices and the operator action in the deployment
+log. Revoke by clearing both fields. The socket allowance stays Premium while the grant is active. The grant
+does not extend the trial, affect Apple or initiate any charge.
+
+`GET /api/billing/access` reports `entitlementSource: "operator"` when the grant supplies Premium access
+without a currently verified Apple subscription. It retains the existing `active` status and carries the grant
+expiry (or a rolling one-hour lease for an indefinite grant) in `subscriptionExpiresAt` for compatibility
+with deployed iOS clients. `operatorPremiumIndefinite` identifies a grant without a stored expiry. It has no App Store product or
+renewal metadata. Where both sources are active, verified Apple disclosures take precedence, and
+`accessValidUntil` reflects the longest currently valid account access source.
+
 ## Database initialization and recovery
 
 Apply the database migrations before application startup. Account creation records its own UTC trial start and a distinct stable Apple account token. Fresh database initialization and repeated migration application are covered by SQL Server tests; applied migration history remains part of database recovery.

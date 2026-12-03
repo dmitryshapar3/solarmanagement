@@ -73,6 +73,95 @@ public class BillingAccessTests
         Assert.Equal(other, await f.Service.ReadAsync("two"));
     }
 
+    [Fact]
+    public async Task OperatorGrantUnlocksOnlyItsAccountWithoutAppleAndExpiresExactly()
+    {
+        await using var f = await Fixture.CreateAsync();
+        await f.ExpireTrialAsync();
+        var service = new BillingAccessService(f.Options, f.Clock, new AppleBillingOptions { Enabled = false });
+        var neighbour = await service.ReadAsync("two");
+        var before = await service.ReadAsync("one");
+        Assert.False(before.HasAccess);
+        var expires = Now.AddDays(30);
+        await using (var db = new DeyeSolarDbContext(f.Options))
+        {
+            var account = await db.BillingAccounts.SingleAsync(a => a.UserId == "one");
+            account.OperatorPremiumGrantedAt = Now;
+            account.OperatorPremiumExpiresAt = expires;
+            await db.SaveChangesAsync();
+            Assert.Empty(await db.AppleSubscriptions.ToListAsync());
+        }
+
+        var grant = await service.ReadAsync("one");
+        Assert.Equal("active", grant.Status);
+        Assert.Equal("operator", grant.EntitlementSource);
+        Assert.True(grant.HasAccess);
+        Assert.Null(grant.SocketLimit);
+        Assert.Equal(expires, grant.AccessValidUntil);
+        Assert.Equal(expires, grant.SubscriptionExpiresAt); // Shipped iOS expects an active expiry.
+        Assert.Null(grant.ProductId);
+        Assert.Null(grant.AutoRenewEnabled);
+        Assert.Equal(before.TrialEndsAt, grant.TrialEndsAt);
+        Assert.Equal(before.AppAccountToken, grant.AppAccountToken);
+        Assert.Equal(neighbour, await service.ReadAsync("two"));
+
+        f.Clock.Now = Now.AddTicks(-1);
+        Assert.NotEqual("operator", (await service.ReadAsync("one")).EntitlementSource);
+        f.Clock.Now = expires;
+        Assert.False((await service.ReadAsync("one")).HasAccess);
+    }
+
+    [Fact]
+    public async Task IndefiniteOperatorGrantRenewsTheClientLeaseWithoutChangingTrial()
+    {
+        await using var f = await Fixture.CreateAsync();
+        await f.ExpireTrialAsync();
+        await using (var db = new DeyeSolarDbContext(f.Options))
+        {
+            var account = await db.BillingAccounts.SingleAsync(a => a.UserId == "one");
+            account.OperatorPremiumGrantedAt = Now;
+            await db.SaveChangesAsync();
+        }
+        var original = await f.Service.ReadAsync("one");
+        Assert.True(original.OperatorPremiumIndefinite);
+        Assert.Equal(Now.AddHours(1), original.SubscriptionExpiresAt);
+        Assert.Equal(original.SubscriptionExpiresAt, original.AccessValidUntil);
+        f.Clock.Now = Now.AddYears(10);
+        var later = await f.Service.ReadAsync("one");
+        Assert.True(later.HasAccess);
+        Assert.True(later.OperatorPremiumIndefinite);
+        Assert.Equal(f.Clock.Now.AddHours(1), later.AccessValidUntil);
+        Assert.Equal(original.TrialEndsAt, later.TrialEndsAt);
+    }
+
+    [Fact]
+    public async Task OperatorGrantDoesNotAlterVerifiedAppleDisclosureAndSurvivesItsStaleCache()
+    {
+        await using var f = await Fixture.CreateAsync();
+        await f.ExpireTrialAsync();
+        await f.SubscriptionAsync(AppleSubscriptionStatus.Active);
+        var expires = Now.AddMonths(1);
+        await using (var db = new DeyeSolarDbContext(f.Options))
+        {
+            var account = await db.BillingAccounts.SingleAsync(a => a.UserId == "one");
+            account.OperatorPremiumGrantedAt = Now;
+            account.OperatorPremiumExpiresAt = expires;
+            await db.SaveChangesAsync();
+        }
+
+        var paid = await f.Service.ReadAsync("one");
+        Assert.Equal("apple", paid.EntitlementSource);
+        Assert.Equal("com.dshapar.solar.monthly", paid.ProductId);
+        Assert.Equal(Now.AddDays(10), paid.SubscriptionExpiresAt);
+        Assert.Equal(expires, paid.AccessValidUntil);
+        f.Clock.Now = Now.AddHours(1);
+        var grant = await f.Service.ReadAsync("one");
+        Assert.Equal("operator", grant.EntitlementSource);
+        Assert.True(grant.HasAccess);
+        Assert.Null(grant.ProductId);
+        Assert.Equal(expires, grant.AccessValidUntil);
+    }
+
     [Theory]
     [InlineData("expired")]
     [InlineData("revoked")]

@@ -100,6 +100,12 @@ namespace DeyeSolar.Web.Migrations
                     b.Property<Guid>("AppAccountToken")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("OperatorPremiumExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("OperatorPremiumGrantedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset>("TrialStartedAt")
                         .HasColumnType("datetimeoffset");
 

@@ -28,14 +28,23 @@ public static class BillingEntitlementPolicy
                 && s.Environment == apple.Environment && apple.ProductIds.Contains(s.ProductId, StringComparer.Ordinal))
             .Select(s => new { Subscription = s, ValidUntil = PaidAccessValidUntil(s, now) })
             .Where(s => s.ValidUntil is not null).OrderByDescending(s => s.ValidUntil).FirstOrDefault();
+        var operatorActive = account.OperatorPremiumGrantedAt is { } granted && granted <= now
+            && (account.OperatorPremiumExpiresAt is null || account.OperatorPremiumExpiresAt > now);
+        var operatorIndefinite = operatorActive && account.OperatorPremiumExpiresAt is null;
+        // Shipped clients require an expiry for active access; use a rolling lease, not a stored expiration.
+        DateTimeOffset? operatorUntil = operatorActive ? account.OperatorPremiumExpiresAt ?? now.AddHours(1) : null;
+        var premium = active is not null || operatorUntil is not null;
         var trial = now >= account.TrialStartedAt && now < account.TrialEndsAt;
         var accessValidUntil = active?.ValidUntil;
+        if (operatorUntil is { } end && (accessValidUntil is null || end > accessValidUntil)) accessValidUntil = end;
         if (trial && (accessValidUntil is null || account.TrialEndsAt > accessValidUntil)) accessValidUntil = account.TrialEndsAt;
-        return new(active is not null ? "active" : trial ? "trial" : "expired", active is not null || trial,
-            account.TrialEndsAt, active is null ? null : active.Subscription.Status == AppleSubscriptionStatus.BillingGracePeriod
+        return new(premium ? "active" : trial ? "trial" : "expired", premium || trial,
+            account.TrialEndsAt, active is null ? operatorUntil : active.Subscription.Status == AppleSubscriptionStatus.BillingGracePeriod
                 ? active.Subscription.GracePeriodExpiresAt : active.Subscription.ExpiresAt,
-            account.AppAccountToken, active is not null ? null : 1, apple.Enabled, now, accessValidUntil)
+            account.AppAccountToken, premium ? null : 1, apple.Enabled, now, accessValidUntil)
         {
+            OperatorPremiumIndefinite = active is null && operatorIndefinite,
+            EntitlementSource = active is not null ? "apple" : operatorUntil is not null ? "operator" : null,
             ProductId = active?.Subscription.ProductId,
             PlanPeriod = active is not null && apple.ProductPeriods.TryGetValue(active.Subscription.ProductId, out var period) ? period : null,
             AutoRenewEnabled = active?.Subscription.AutoRenewEnabled,
