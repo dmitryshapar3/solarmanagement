@@ -62,20 +62,16 @@ public class SettingsComponentTests
                 var initial = Assert.Single(module.Orientations);
                 component = initial.Bridge.Value;
                 Assert.False(initial.Editing); Assert.False(initial.Disabled); Assert.Equal(349.5, initial.Bearing);
-                foreach (var axis in new[] { "X", "Y", "Z" })
-                {
-                    Assert.False(renderer.Button(root, $"Rotate sun around {axis} counterclockwise").Disabled);
-                    Assert.False(renderer.Button(root, $"Rotate sun around {axis} clockwise").Disabled);
-                }
-                Assert.Equal(79.5, initial.Scene.FrontYaw);
+                Assert.Contains("The sun path is calculated from your location and date.", renderer.Text(root));
+                Assert.Equal(0, initial.Scene.FrontYaw);
                 Assert.Equal(15, initial.Scene.Faces.Count(face => face.Kind == "panel"));
                 await component.RotateHouse(10);
                 Assert.Empty(changes);
 
                 await renderer.DispatchAsync(renderer.Button(root, "Set house direction").Id);
                 Assert.True(module.Orientations[^1].Editing);
-                Assert.Contains("Drag to change view", renderer.Text(root));
-                Assert.Contains("X and Z adjust the diagram only. Y sets the roof azimuth.", renderer.Text(root));
+                Assert.Contains("Drag to rotate the house", renderer.Text(root));
+                Assert.False(renderer.Button(root, "Rotate house clockwise").Disabled);
                 foreach (var delta in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity, 360.01, -360.01 })
                     await component.RotateHouse(delta);
                 Assert.Empty(changes);
@@ -87,7 +83,8 @@ public class SettingsComponentTests
                 Assert.Same(component, updated.Bridge.Value);
                 Assert.Same(module.Scenes[^1], updated.Scene);
                 Assert.True(updated.Editing); Assert.False(updated.Disabled); Assert.Equal(9.5, updated.Bearing);
-                Assert.Equal(99.5, updated.Scene.FrontYaw);
+                Assert.Equal(initial.Scene.FrontYaw, updated.Scene.FrontYaw);
+                Assert.Equal(System.Text.Json.JsonSerializer.Serialize(initial.Scene.SunPaths), System.Text.Json.JsonSerializer.Serialize(updated.Scene.SunPaths));
                 var expected = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, 25, 9.5, 3, 25, 189.25), null, 50, 20, 8, 7);
                 Assert.Equal(RoofSceneGeometry.Points(expected.Faces.First(face => face.Kind == "roof").Points),
                     RoofSceneGeometry.Points(updated.Scene.Faces.First(face => face.Kind == "roof").Points));
@@ -96,11 +93,8 @@ public class SettingsComponentTests
                 await renderer.RenderRoofSceneAsync(root, parameters);
                 Assert.True(module.Orientations[^1].Disabled);
                 Assert.True(renderer.Button(root, "Done").Disabled);
-                foreach (var axis in new[] { "X", "Y", "Z" })
-                {
-                    Assert.True(renderer.Button(root, $"Rotate sun around {axis} counterclockwise").Disabled);
-                    Assert.True(renderer.Button(root, $"Rotate sun around {axis} clockwise").Disabled);
-                }
+                Assert.True(renderer.Button(root, "Rotate house clockwise").Disabled);
+                Assert.True(renderer.Button(root, "Rotate house counterclockwise").Disabled);
                 Assert.False(renderer.Button(root, "Zoom out").Disabled);
                 Assert.False(renderer.Button(root, "Zoom in").Disabled);
                 Assert.False(renderer.Button(root, "Reset view").Disabled);
@@ -120,7 +114,7 @@ public class SettingsComponentTests
                 Assert.False(module.Orientations[^1].Editing);
                 parameters["Roof1Azimuth"] = 349.5d; parameters["Roof2Azimuth"] = 169.25d;
                 await renderer.RenderRoofSceneAsync(root, parameters);
-                Assert.Equal(79.5, module.Orientations[^1].Scene.FrontYaw);
+                Assert.Equal(0, module.Orientations[^1].Scene.FrontYaw);
                 Assert.Equal(25d, parameters["Roof1Tilt"]); Assert.Equal(25d, parameters["Roof2Tilt"]);
                 Assert.Equal([10d, 10d], changes);
                 await renderer.DispatchAsync(renderer.Button(root, "Set house direction").Id);

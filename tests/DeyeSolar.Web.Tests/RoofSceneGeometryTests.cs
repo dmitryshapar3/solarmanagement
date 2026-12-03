@@ -8,24 +8,18 @@ public class RoofSceneGeometryTests
     private const double Tolerance = 1e-7;
 
     [Theory]
-    [InlineData(0, 90)]
-    [InlineData(90, -180)]
-    [InlineData(230, -40)]
-    [InlineData(359.5, 89.5)]
-    public void FrontCameraFacesTheNearGableWithTheFirstSlopeOnTheLeft(double bearing, double expectedYaw)
+    [InlineData(0)]
+    [InlineData(90)]
+    [InlineData(230)]
+    [InlineData(359.5)]
+    public void ProjectionKeepsTheSameCompassAtAnyHouseBearing(double bearing)
     {
         var scene = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, 25, bearing, 3, 40, (bearing + 180) % 360), null, 50, 20, 8, 7);
-        Close(scene.FrontYaw, expectedYaw);
-        var walls = scene.Faces.Where(face => face.Kind == "wall").ToArray();
-        var near = walls[0].Points.Select(point => RoofSceneGeometry.Project(point, scene.FrontYaw)).ToArray();
-        var far = walls[2].Points.Select(point => RoofSceneGeometry.Project(point, scene.FrontYaw)).ToArray();
-        // A square-on gable has no perspective shortening across its horizontal bottom edge.
-        Close(near[0].Y, near[1].Y); Close(near[0].Depth, near[1].Depth);
-        Assert.True(near.Take(2).Average(point => point.Depth) > far.Take(2).Average(point => point.Depth));
-        var roof1 = scene.Faces.Single(face => face.Kind == "roof" && face.Roof == 1);
-        var roof2 = scene.Faces.Single(face => face.Kind == "roof" && face.Roof == 2);
-        Assert.True(roof1.Points.Average(point => RoofSceneGeometry.Project(point, scene.FrontYaw).X)
-            < roof2.Points.Average(point => RoofSceneGeometry.Project(point, scene.FrontYaw).X));
+        Close(scene.FrontYaw, 0);
+        var labels = scene.Labels.Where(l => l.Kind == "cardinal").ToDictionary(l => l.Text, l => RoofSceneGeometry.Project(l.Point, scene.FrontYaw));
+        Assert.True(labels["E"].X > labels["W"].X);
+        Assert.True(labels["S"].Y < labels["N"].Y);
+        AssertFinite(scene);
     }
 
     [Theory]
@@ -33,37 +27,40 @@ public class RoofSceneGeometryTests
     [InlineData(35, 17, 52, 132)]
     [InlineData(90, 110, 25, 300)]
     [InlineData(90, 270, 90, 90)]
-    public void DerivedFrontCameraKeepsEveryHousePointFixedWhenBothBearingsChange(double tilt1, double bearing1, double tilt2, double bearing2)
+    public void BothBearingsRotateTheHouseRigidlyAroundTheFixedWorld(double tilt1, double bearing1, double tilt2, double bearing2)
     {
         var initial = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, tilt1, bearing1, 3, tilt2, bearing2), null, 50, 20, 8, 7, 4, 3);
         foreach (var delta in new[] { 10d, 90, 180, 359.5 })
         {
             var changed = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, tilt1, (bearing1 + delta) % 360, 3, tilt2, (bearing2 + delta) % 360), null, 50, 20, 8, 7, 4, 3);
+            Close(changed.FrontYaw, initial.FrontYaw);
             Assert.Equal(initial.Faces.Count, changed.Faces.Count);
+            var sin = Math.Sin(delta * Radians); var cos = Math.Cos(delta * Radians);
             for (var face = 0; face < initial.Faces.Count; ++face)
             {
                 Assert.Equal(initial.Faces[face].Kind, changed.Faces[face].Kind);
                 Assert.Equal(initial.Faces[face].Points.Length, changed.Faces[face].Points.Length);
                 for (var vertex = 0; vertex < initial.Faces[face].Points.Length; ++vertex)
                 {
-                    var before = RoofSceneGeometry.Project(initial.Faces[face].Points[vertex], initial.FrontYaw);
-                    var after = RoofSceneGeometry.Project(changed.Faces[face].Points[vertex], changed.FrontYaw);
-                    Close(before.X, after.X); Close(before.Y, after.Y); Close(before.Depth, after.Depth);
+                    var a = initial.Faces[face].Points[vertex]; var b = changed.Faces[face].Points[vertex];
+                    Close(a[0] * cos + a[1] * sin, b[0]);
+                    Close(-a[0] * sin + a[1] * cos, b[1]);
+                    Close(a[2], b[2]);
                 }
             }
         }
     }
 
     [Fact]
-    public void FrontCameraUsesTheActiveNonverticalRoofAndHasFiniteEmptyAndVerticalFallbacks()
+    public void FixedViewSupportsEmptyAndVerticalRoofFallbacks()
     {
-        var mixed = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, 90, 230, 3, 25, 50), null, 50, 20);
-        Close(mixed.FrontYaw, 140);
-        var secondOnly = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(0, 25, 230, 3, 25, 50), null, 50, 20);
-        Close(secondOnly.FrontYaw, 140);
-        var vertical = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, 90, 230, 3, 90, 50), null, 50, 20);
-        Close(vertical.FrontYaw, -40);
-        Close(RoofSceneGeometry.Create([], null, 50, 20).FrontYaw, 90);
+        foreach (var roofs in new[] { RoofSunGeometry.Roofs(4, 90, 230, 3, 25, 50),
+            RoofSunGeometry.Roofs(0, 25, 230, 3, 25, 50), RoofSunGeometry.Roofs(4, 90, 230, 3, 90, 50), [] })
+        {
+            var scene = RoofSceneGeometry.Create(roofs, null, 50, 20);
+            Close(scene.FrontYaw, 0);
+            AssertFinite(scene);
+        }
     }
 
     [Fact]

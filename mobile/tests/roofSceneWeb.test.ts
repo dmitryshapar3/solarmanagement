@@ -42,7 +42,7 @@ class DomDocument {
   createDocumentFragment() { return new DomNode("fragment", this); }
   flush() { const frames = [...this.frames.values()]; this.frames.clear(); for (const frame of frames) frame(0); }
 }
-type Renderer = { rotateSolarPoint(point: number[], frontYaw: number, angles: { x: number; y: number; z: number }): number[]; mount(root: any, scene: any): void; update(root: any, scene: any): void; dispose(root: any): void;
+type Renderer = { mount(root: any, scene: any): void; update(root: any, scene: any): void; dispose(root: any): void;
   configureOrientation(root: any, enabled: boolean, disabled: boolean, bridge: any, bearing: number): void;
   updateOrientation(root: any, scene: any, enabled: boolean, disabled: boolean, bridge: any, bearing: number): void };
 const renderer: Promise<Renderer> = readFile(new URL("../../src/DeyeSolar.Web/wwwroot/js/roof-scene.js", import.meta.url), "utf8")
@@ -111,7 +111,7 @@ test("web upright panel parents keep each exact tile above the parent across bea
   };
   mount(value.root, vertical(8)); assertGrouped(8);
   update(value.root, { ...vertical(8), frontYaw: 145 }); value.document.flush(); assertGrouped(8);
-  update(value.root, vertical(7)); value.document.flush(); assertGrouped(7); assert.equal(value.camera().yaw, -35);
+  update(value.root, vertical(7)); value.document.flush(); assertGrouped(7); assert.equal(value.camera().yaw, 0);
   update(value.root, vertical(0)); value.document.flush(); assertGrouped(0);
   dispose(value.root);
 });
@@ -124,212 +124,75 @@ test("web roof edits retain the camera and coalesce redraws while independent sc
   update(first.root, edited); update(first.root, edited);
   assert.equal(first.document.frames.size, 1);
   first.document.flush();
-  assert.deepEqual(first.camera(), { yaw: 50, elevation: 32, zoom: 1.15 });
-  assert.deepEqual(second.camera(), { yaw: -35, elevation: 32, zoom: 1 });
+  assert.deepEqual(first.camera(), { yaw: 0, elevation: 32, zoom: 1.14 });
+  assert.deepEqual(second.camera(), { yaw: 0, elevation: 32, zoom: 1 });
   const points = first.svg.children.find(node => node.attributes.get("class")?.includes("roof-scene-face"))!.attributes.get("points")!;
-  assert.ok(points.startsWith(`180.000,${(180 - 20 * Math.cos(32 * Math.PI / 180) * 1.15).toFixed(3)}`));
+  assert.ok(points.startsWith(`180.000,${(180 - 20 * Math.cos(32 * Math.PI / 180) * 1.14).toFixed(3)}`));
   dispose(first.root); dispose(second.root);
 });
 
-function sunAngles(value: ReturnType<typeof fixture>) {
-  return Object.fromEntries(["x", "y", "z"].map(axis => [axis, Number(value.svg.attributes.get(`data-sun-${axis}`))]));
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function markup(value: ReturnType<typeof fixture>, selector: RegExp) {
+  return value.svg.children.filter(node => selector.test(node.attributes.get("class") ?? ""))
+    .map(node => [node.textContent, [...node.attributes]]);
 }
-function node(value: ReturnType<typeof fixture>, kind: string) {
-  const result = value.svg.children.find(item => item.attributes.get("class") === kind);
-  assert.ok(result, `Missing rendered ${kind}`); return result;
-}
-function coordinates(value: ReturnType<typeof fixture>, kind: string) {
-  return node(value, kind).attributes.get("points")!.split(" ").map(point => point.split(",").map(Number));
-}
-function house(value: ReturnType<typeof fixture>) {
-  return value.svg.children.filter(item => /roof-scene-(face|line|number|label-line)/.test(item.attributes.get("class") ?? ""))
-    .map(item => [item.textContent, [...item.attributes]]);
-}
-function near(actual: number[], expected: number[], tolerance = 1e-10) {
-  assert.equal(actual.length, expected.length);
-  actual.forEach((value, index) => assert.ok(Math.abs(value - expected[index]!) <= tolerance, `${actual} != ${expected}`));
-}
-const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+const worldElements = /roof-scene-(axis|ground|sun|crossing|cardinal)/;
+const houseElements = /roof-scene-(face|line|number)/;
 
-test("web solar axes are right-handed 3D house-local rotations with fixed Rx then Ry then Rz order", async () => {
-  const { rotateSolarPoint } = await renderer;
-  near(rotateSolarPoint([0, 0, 1], 0, { x: 90, y: 0, z: 0 }), [0, -1, 0]);
-  near(rotateSolarPoint([1, 0, 0], 0, { x: 0, y: 90, z: 0 }), [0, 1, 0]);
-  near(rotateSolarPoint([1, 0, 0], 0, { x: 0, y: 0, z: 90 }), [0, 0, 1]);
-  // X first sends up to local Z; Y then sends local Z to local X. Reversing the order fails this fixture.
-  near(rotateSolarPoint([0, 0, 1], 0, { x: 90, y: 90, z: 0 }), [1, 0, 0]);
-  for (const bearing of [-179.5, -40, 0, 42.5, 179.5]) {
-    const f = bearing * Math.PI / 180, x = [Math.cos(f), -Math.sin(f), 0], z = [-Math.sin(f), -Math.cos(f), 0];
-    near(rotateSolarPoint([0, 0, 1], bearing, { x: 90, y: 0, z: 0 }), z);
-    near(rotateSolarPoint(x, bearing, { x: 0, y: 0, z: 90 }), [0, 0, 1]);
-    const a = [3, -7, 11], b = [-2, 5, 4], angles = { x: 37.2, y: -123.5, z: 82.1 };
-    const before = JSON.stringify({ a, b, angles });
-    const ra = rotateSolarPoint(a, bearing, angles), rb = rotateSolarPoint(b, bearing, angles);
-    assert.ok(Math.abs(Math.hypot(...ra) - Math.hypot(...a)) < 1e-10);
-    assert.ok(Math.abs(ra.reduce((sum, v, i) => sum + v * rb[i]!, 0) - a.reduce((sum, v, i) => sum + v * b[i]!, 0)) < 1e-10);
-    near(rotateSolarPoint([0, 0, 0], bearing, angles), [0, 0, 0]);
-    assert.equal(JSON.stringify({ a, b, angles }), before);
-  }
-});
-
-test("web mouse and touch gestures orbit only the camera, never sun settings or draft callbacks", async () => {
-  const { mount, configureOrientation, dispose } = await renderer, value = fixture(), model = scene(), calls: number[] = [];
-  const source = JSON.stringify(model);
-  mount(value.root, model); configureOrientation(value.root, true, false, { invokeMethodAsync: async (_: string, delta: number) => calls.push(delta) }, 230);
-  value.document.flush(); const solar = sunAngles(value), initial = value.camera();
-  value.svg.fire("pointerdown", { clientX: 30, clientY: 20 });
-  value.svg.fire("pointermove", { clientX: 30.5, clientY: 20.5 }); value.document.flush();
-  assert.notEqual(value.camera().yaw, initial.yaw); assert.notEqual(value.camera().elevation, initial.elevation);
-  const orbit = value.camera();
-  value.svg.fire("pointerdown", { pointerId: 2, clientX: 130.5, clientY: 20.5 });
-  value.svg.fire("pointermove", { pointerId: 2, clientX: 230.5, clientY: 20.5 }); value.document.flush();
-  assert.equal(value.camera().zoom, 2); assert.equal(value.camera().yaw, orbit.yaw); assert.equal(value.camera().elevation, orbit.elevation);
-  value.svg.fire("pointerup", { pointerId: 2 });
-  value.svg.fire("pointermove", { clientX: 30.5, clientY: 20.5 }); value.document.flush();
-  assert.deepEqual(value.camera(), { ...orbit, zoom: 2 }, "Remaining pointer must rebase without a jump");
-  value.svg.fire("pointermove", { clientX: 40.5, clientY: 25.5 }); value.document.flush();
-  assert.notEqual(value.camera().yaw, orbit.yaw); assert.notEqual(value.camera().elevation, orbit.elevation);
-  await settle(); assert.deepEqual(calls, []); assert.deepEqual(sunAngles(value), solar); assert.equal(JSON.stringify(model), source);
-  value.svg.fire("pointercancel"); const before = value.document.requests;
-  value.svg.fire("pointermove", { clientX: 300, clientY: 300 });
-  assert.equal(value.document.requests, before); assert.equal(value.svg.captured.size, 0);
+test("world compass and calculated sunlight remain fixed while the house rotates and zooms", async () => {
+  const { mount, update, dispose } = await renderer, value = fixture();
+  const model = scene(); mount(value.root, model);
+  const world = markup(value, worldElements), house = markup(value, houseElements);
+  assert.ok(world.length > 4); assert.ok(house.length > 0);
+  const turned = { ...model, faces: model.faces.map(face => ({ ...face,
+    points: face.points.map(([x, y, z]) => [y!, -x!, z!]) })) };
+  update(value.root, turned); value.document.flush();
+  assert.deepEqual(markup(value, worldElements), world);
+  assert.notDeepEqual(markup(value, houseElements), house);
+  value.root.fire("click", { target: value.button("zoom-in") }); value.document.flush();
+  assert.deepEqual(markup(value, worldElements), world);
+  value.root.fire("click", { target: value.button("reset") }); value.document.flush();
+  assert.deepEqual(markup(value, worldElements), world);
+  const newDay = { ...turned, sunPaths: turned.sunPaths.map(path => path.map(([x, y, z]) => [x!, y!, z! / 2])) };
+  update(value.root, newDay); value.document.flush(); assert.notDeepEqual(markup(value, worldElements), world);
   dispose(value.root);
 });
 
-test("web arrow keys orbit the camera in editing mode and zoom/reset never modify solar angles", async () => {
-  const { mount, configureOrientation, dispose } = await renderer, value = fixture(), calls: number[] = [];
-  mount(value.root, scene()); configureOrientation(value.root, true, false, { invokeMethodAsync: async (_: string, delta: number) => calls.push(delta) }, 230); value.document.flush();
-  value.root.fire("click", { target: value.button("sun-x-plus") }); value.document.flush();
-  assert.deepEqual(sunAngles(value), { x: 10, y: 0, z: 0 });
-  assert.equal(value.svg.fire("keydown", { key: "ArrowUp" }).prevented, true);
-  assert.equal(value.svg.fire("keydown", { key: "ArrowRight" }).prevented, true); value.document.flush();
-  assert.deepEqual(value.camera(), { yaw: -25, elevation: 42, zoom: 1 });
-  assert.equal(value.svg.fire("keydown", { key: "Tab" }).prevented, false);
-  assert.equal(value.svg.fire("keydown", { key: "+", altKey: true }).prevented, false);
-  value.svg.fire("wheel", { deltaY: -10000, deltaMode: 0 }); value.document.flush(); assert.equal(value.camera().zoom, 2.5);
-  for (let i = 0; i < 30; ++i) value.svg.fire("keydown", { key: "-" });
-  value.document.flush(); assert.equal(value.camera().zoom, .7);
-  const reset = value.button("reset"); reset.disabled = true;
-  value.root.fire("click", { target: reset }); value.document.flush(); assert.equal(value.camera().zoom, .7);
-  reset.disabled = false; value.root.fire("click", { target: reset }); value.document.flush();
-  assert.deepEqual(value.camera(), { yaw: -35, elevation: 32, zoom: 1 }); assert.deepEqual(sunAngles(value), { x: 10, y: 0, z: 0 });
-  await settle(); assert.deepEqual(calls, []); assert.equal(value.root.listeners.has("wheel"), false); dispose(value.root);
-});
-
-test("web roof disposal removes captures, all listeners and queued frames before showing the static fallback", async () => {
-  const { mount, update, dispose } = await renderer, value = fixture(); mount(value.root, scene());
-  value.svg.fire("pointerdown", { pointerId: 9 }); update(value.root, scene());
-  assert.equal(value.document.frames.size, 1); assert.equal(value.svg.style.touchAction, "none");
-  dispose(value.root); dispose(value.root);
-  assert.equal(value.document.frames.size, 0); assert.equal(value.svg.captured.size, 0);
-  assert.equal(value.svg.style.touchAction, "pan-y"); assert.equal(value.svg.children.length, 0);
-  assert.equal(value.root.classes.has("scene-ready"), false);
-  assert.equal([...value.svg.listeners.values(), ...value.root.listeners.values()].some(listeners => listeners.size), false);
-  value.svg.fire("pointermove", { pointerId: 9, clientX: 100 }); value.document.flush();
-  assert.equal(value.document.requests, 1);
-  mount(value.root, scene()); assert.deepEqual(value.camera(), { yaw: -35, elevation: 32, zoom: 1 }); dispose(value.root);
-});
-
-test("web each explicit solar axis rotates the entire sky in 3D while house and physical source remain fixed", async () => {
-  const { mount, dispose } = await renderer;
-  // At frontYaw0 local X is east, local Y is up and local Z is south/away.
-  const transformed = (point: number[], axis: string) => {
-    const [x, y, z] = point as [number, number, number];
-    return axis === "x" ? [x, -z, y] : axis === "y" ? [-y, x, z] : [-z, y, x];
-  };
-  const project = ([x, y, z]: number[]) => [180 + x!, 180 + y! * Math.sin(32 * Math.PI / 180) - z! * Math.cos(32 * Math.PI / 180)];
-  for (const axis of ["x", "y", "z"]) {
-    const value = fixture(), model = scene(); model.frontYaw = 0;
-    model.labels.push({ text: "1", kind: "roof", point: [0, 0, 12] });
-    const source = JSON.stringify(model); mount(value.root, model); const fixed = house(value), camera = value.camera();
-    for (let i = 0; i < 9; ++i) value.root.fire("click", { target: value.button(`sun-${axis}-plus`) }); value.document.flush();
-    assert.equal(sunAngles(value)[axis], 90); assert.deepEqual(house(value), fixed); assert.deepEqual(value.camera(), camera);
-    for (const [kind, points] of [["roof-scene-ground", model.ground], ["roof-scene-axis", model.axes[0]!], ["roof-scene-sun-path", model.sunPaths[0]!]] as const) {
-      const actual = coordinates(value, kind); points.forEach((point, i) => near(actual[i]!, project(transformed(point, axis)), .002));
-    }
-    const first = project(transformed(model.crossings[0]!, axis));
-    const crossing = node(value, "roof-scene-crossing"), cardinal = node(value, "roof-scene-label roof-scene-cardinal");
-    near([Number(crossing.attributes.get("cx")), Number(crossing.attributes.get("cy"))], first, .001);
-    near([Number(cardinal.attributes.get("x")), Number(cardinal.attributes.get("y"))], first, .001);
-    const sun = node(value, "roof-scene-sun-current").attributes.get("transform")!.match(/translate\(([^ )]+) ([^ )]+)\)/)!;
-    near([Number(sun[1]), Number(sun[2])], project(transformed(model.sunNow, axis)), .001);
-    const arrows = value.svg.children.filter(item => item.attributes.get("class") === "roof-scene-sun-direction"); assert.equal(arrows.length, 2);
-    for (const [i, arrow] of arrows.entries()) {
-      const index = Math.floor(model.sunPaths[0]!.length * [1 / 3, 2 / 3][i]!);
-      const at = project(transformed(model.sunPaths[0]![index]!, axis)), next = project(transformed(model.sunPaths[0]![index + 1]!, axis));
-      const transform = arrow.attributes.get("transform")!.match(/translate\(([^ )]+) ([^ )]+)\) rotate\(([^ )]+)\)/)!;
-      near([Number(transform[1]), Number(transform[2])], at, .001);
-      assert.ok(Math.abs(Number(transform[3]) - Math.atan2(next[1]! - at[1]!, next[0]! - at[0]!) * 180 / Math.PI) < .001);
-    }
-    for (let i = 0; i < 9; ++i) value.root.fire("click", { target: value.button(`sun-${axis}-minus`) }); value.document.flush();
-    assert.deepEqual(sunAngles(value), { x: 0, y: 0, z: 0 }); assert.equal(JSON.stringify(model), source); dispose(value.root);
-  }
-});
-
-test("web only explicit Y buttons serialize physical direction callbacks and discard pending work on guards or disposal", async () => {
-  const { mount, configureOrientation, updateOrientation, dispose } = await renderer, value = fixture(), deltas: number[] = [];
+test("only direction edit mode enables dragging, keys and reset; reset follows earlier in-flight rotation", async () => {
+  const { mount, configureOrientation, dispose } = await renderer, value = fixture(), calls: unknown[][] = [];
   let release: (() => void) | undefined;
-  const bridge = { invokeMethodAsync: (method: string, delta: number) => { assert.equal(method, "RotateHouse"); deltas.push(delta); return new Promise<void>(resolve => { release = resolve; }); } };
-  mount(value.root, scene()); configureOrientation(value.root, true, false, bridge, 230); value.document.flush();
-  value.root.fire("click", { target: value.button("sun-y-plus") }); await settle();
-  value.root.fire("click", { target: value.button("sun-y-plus") }); value.root.fire("click", { target: value.button("sun-y-minus") });
-  value.root.fire("click", { target: value.button("sun-y-plus") });
-  value.root.fire("click", { target: value.button("sun-x-plus") }); value.root.fire("click", { target: value.button("sun-z-minus") });
-  value.svg.fire("pointerdown"); value.svg.fire("pointermove", { clientX: 10, clientY: 20 }); value.svg.fire("keydown", { key: "ArrowRight" }); value.document.flush();
-  assert.deepEqual(deltas, [10]); assert.deepEqual(sunAngles(value), { x: 10, y: 0, z: -10 });
-  release!(); await settle(); assert.deepEqual(deltas, [10, 10]);
-  configureOrientation(value.root, false, false, bridge, 250); value.document.flush();
-  release!(); await settle(); assert.deepEqual(deltas, [10, 10]);
-  // Read-only Y is a local solar view angle, never an installation edit.
-  value.root.fire("click", { target: value.button("sun-y-plus") }); value.document.flush();
-  assert.equal(sunAngles(value).y, 10); assert.deepEqual(deltas, [10, 10]);
-  configureOrientation(value.root, true, true, bridge, 250); value.document.flush(); const guarded = sunAngles(value);
-  for (const axis of ["x", "y", "z"]) value.root.fire("click", { target: value.button(`sun-${axis}-plus`) }); value.document.flush();
-  assert.deepEqual(sunAngles(value), guarded); assert.deepEqual(deltas, [10, 10]);
-  configureOrientation(value.root, true, false, bridge, 250); value.root.fire("click", { target: value.button("sun-y-minus") }); await settle();
-  assert.deepEqual(deltas, [10, 10, -10]);
-  value.root.fire("click", { target: value.button("sun-y-plus") }); dispose(value.root); release!(); await settle();
-  assert.deepEqual(deltas, [10, 10, -10]); assert.equal(value.svg.children.length, 0);
+  const bridge = { invokeMethodAsync: async (...args: unknown[]) => {
+    calls.push(args);
+    if (calls.length === 1) await new Promise<void>(resolve => { release = resolve; });
+  } };
+  mount(value.root, scene());
+  configureOrientation(value.root, false, false, bridge, 230);
+  value.svg.fire("pointerdown"); value.svg.fire("pointermove", { clientX: 30 });
+  value.svg.fire("keydown", { key: "ArrowRight" }); await settle(); assert.deepEqual(calls, []);
+  configureOrientation(value.root, true, false, bridge, 230); value.document.flush();
+  value.svg.fire("pointerdown"); value.svg.fire("pointermove", { clientX: 30, clientY: 3 }); value.svg.fire("pointerup");
+  await settle(); assert.deepEqual(calls, [["RotateHouse", 20]]);
+  value.root.fire("click", { target: value.button("house-right") });
+  value.root.fire("click", { target: value.button("house-reset") });
+  release!(); await settle(); assert.deepEqual(calls, [["RotateHouse", 20], ["ResetHouse"]]);
+  value.svg.fire("keydown", { key: "ArrowLeft" }); await settle();
+  assert.deepEqual(calls.at(-1), ["RotateHouse", -10]);
+  configureOrientation(value.root, true, true, bridge, 220);
+  value.root.fire("click", { target: value.button("house-reset") }); await settle();
+  assert.equal(calls.length, 3);
+  dispose(value.root); assert.equal(value.svg.captured.size, 0); assert.equal(value.document.frames.size, 0);
 });
 
-test("web scene updates preserve independent camera offsets and solar view angles, reset leaves the draft unchanged", async () => {
-  const { mount, configureOrientation, updateOrientation, dispose } = await renderer, value = fixture(), model = scene();
-  const calls: number[] = [], bridge = { invokeMethodAsync: async (_: string, delta: number) => calls.push(delta) };
-  mount(value.root, model); configureOrientation(value.root, true, false, bridge, 230); value.document.flush();
-  value.svg.fire("keydown", { key: "ArrowRight" }); value.svg.fire("keydown", { key: "ArrowUp" }); value.svg.fire("keydown", { key: "+" });
-  value.root.fire("click", { target: value.button("sun-x-plus") }); value.root.fire("click", { target: value.button("sun-z-plus") }); value.document.flush();
-  value.root.fire("click", { target: value.button("sun-y-plus") }); await settle(); assert.deepEqual(calls, [10]);
-  const changed = { ...model, frontYaw: -25 };
-  updateOrientation(value.root, changed, true, false, bridge, 240); value.document.flush();
-  assert.deepEqual(value.camera(), { yaw: -15, elevation: 42, zoom: 1.15 }); assert.deepEqual(sunAngles(value), { x: 10, y: 0, z: 10 });
-  value.svg.fire("keydown", { key: "Home" }); value.document.flush();
-  assert.deepEqual(value.camera(), { yaw: -25, elevation: 32, zoom: 1 }); assert.deepEqual(sunAngles(value), { x: 10, y: 0, z: 10 });
-  assert.equal(changed.frontYaw, -25); assert.deepEqual(calls, [10]); dispose(value.root);
-});
-
-test("web leaving direction mode cancels a not-yet-started Y edit even if a new editing bridge is installed", async () => {
-  const { mount, configureOrientation, dispose } = await renderer, value = fixture(), oldCalls: number[] = [], newCalls: number[] = [];
-  const oldBridge = { invokeMethodAsync: async (_: string, delta: number) => oldCalls.push(delta) };
-  const newBridge = { invokeMethodAsync: async (_: string, delta: number) => newCalls.push(delta) };
+test("an adjustment queued by an old settings session cannot mutate a new draft", async () => {
+  const { mount, configureOrientation, dispose } = await renderer, value = fixture();
+  const oldCalls: unknown[][] = [], newCalls: unknown[][] = [];
+  const oldBridge = { invokeMethodAsync: async (...args: unknown[]) => { oldCalls.push(args); } };
+  const newBridge = { invokeMethodAsync: async (...args: unknown[]) => { newCalls.push(args); } };
   mount(value.root, scene()); configureOrientation(value.root, true, false, oldBridge, 230);
-  value.root.fire("click", { target: value.button("sun-y-plus") });
+  value.root.fire("click", { target: value.button("house-right") });
   configureOrientation(value.root, false, false, oldBridge, 230);
   configureOrientation(value.root, true, false, newBridge, 230);
-  await settle(); assert.deepEqual(oldCalls, []); assert.deepEqual(newCalls, [], "A cancelled draft edit cannot target a new bridge");
-  value.root.fire("click", { target: value.button("sun-y-minus") }); await settle();
-  assert.deepEqual(newCalls, [-10]); dispose(value.root);
-});
-
-test("web an obsolete bridge rejection cannot erase queued Y edits from a resumed direction scope", async () => {
-  const { mount, configureOrientation, dispose } = await renderer, value = fixture(), newCalls: number[] = [];
-  let rejectOld: ((error: Error) => void) | undefined;
-  const oldBridge = { invokeMethodAsync: () => new Promise<void>((_resolve, reject) => { rejectOld = reject; }) };
-  const newBridge = { invokeMethodAsync: async (_: string, delta: number) => newCalls.push(delta) };
-  mount(value.root, scene()); configureOrientation(value.root, true, false, oldBridge, 230);
-  value.root.fire("click", { target: value.button("sun-y-plus") }); await settle();
-  configureOrientation(value.root, false, false, oldBridge, 230);
-  configureOrientation(value.root, true, false, newBridge, 230);
-  value.root.fire("click", { target: value.button("sun-y-minus") });
-  rejectOld!(new Error("Old circuit ended")); await settle();
-  assert.deepEqual(newCalls, [-10]); dispose(value.root);
+  value.root.fire("click", { target: value.button("house-left") }); await settle();
+  assert.deepEqual(oldCalls, []); assert.deepEqual(newCalls, [["RotateHouse", -10]]);
+  dispose(value.root);
 });

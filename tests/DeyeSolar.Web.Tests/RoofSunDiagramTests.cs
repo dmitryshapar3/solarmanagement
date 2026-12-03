@@ -102,18 +102,8 @@ public class RoofSunDiagramTests
         Assert.Equal(8, System.Text.RegularExpressions.Regex.Matches(before, "class=\"roof-scene-face roof-scene-panel\"").Count);
         Assert.Contains("8 panels", before);
         Assert.Contains("data-roof-action=\"zoom-in\"", before); Assert.Contains("data-roof-action=\"reset\"", before);
-        foreach (var axis in new[] { "X", "Y", "Z" })
-        {
-            Assert.Contains($"data-roof-action=\"sun-{axis.ToLowerInvariant()}-minus\"", before);
-            Assert.Contains($"data-roof-action=\"sun-{axis.ToLowerInvariant()}-plus\"", before);
-            Assert.Contains($"Rotate sun around {axis} clockwise", before);
-            Assert.Contains($"Rotate sun around {axis} counterclockwise", before);
-        }
-        Assert.Contains("Drag to change view · Scroll to zoom", before);
-        Assert.Contains("Drag to change view · Pinch to zoom", before);
-        Assert.Contains("Sun rotation changes the diagram only. Solar calculations stay the same.", before);
-        foreach (var action in new[] { "opposite-end", "direction-half-turn", "direction-left", "direction-right", "sun-roll-left", "sun-roll-right", "left", "right", "up", "down", "sun-up", "sun-down" })
-            Assert.DoesNotContain("data-roof-action=\"" + action + "\"", before);
+        Assert.DoesNotContain("data-roof-action=\"sun-", before);
+        Assert.Contains("The sun path is calculated from your location and date.", before);
         Assert.Contains("Tilt", before);
         var beforeRoof = RoofPolygon(before);
         parameters["Roof1Azimuth"] = 90d; parameters["Roof1Tilt"] = 60d; parameters["Latitude"] = -33.8688;
@@ -131,30 +121,26 @@ public class RoofSunDiagramTests
     }
 
     [Fact]
-    public async Task DisabledDraftBlocksAllSolarAxisButtonsWhileCameraInspectionRemainsAvailable()
+    public async Task DisabledDraftDoesNotExposeHouseOrSunRotationAndStillAllowsZoom()
     {
         var html = await Render(new Dictionary<string, object?>
         {
             ["Roof1Kwp"] = 4d, ["Roof1Tilt"] = 25d, ["Roof1Azimuth"] = 230d,
             ["Roof1PanelCount"] = 8, ["DirectionDisabled"] = true
         });
-        foreach (var axis in new[] { "x", "y", "z" })
-        foreach (var sign in new[] { "minus", "plus" })
-        {
-            var button = System.Text.RegularExpressions.Regex.Match(html, $"<button[^>]*data-roof-action=\"sun-{axis}-{sign}\"[^>]*>").Value;
-            Assert.NotEmpty(button); Assert.Contains(" disabled", button);
-        }
+        Assert.DoesNotContain("data-roof-action=\"sun-", html);
+        Assert.DoesNotContain("data-roof-action=\"house-", html);
         foreach (var action in new[] { "zoom-in", "zoom-out", "reset" })
         {
             var button = System.Text.RegularExpressions.Regex.Match(html, $"<button[^>]*data-roof-action=\"{action}\"[^>]*>").Value;
             Assert.NotEmpty(button); Assert.DoesNotContain(" disabled", button);
         }
         Assert.Contains("tabindex=\"0\"", html);
-        Assert.Contains("Sun rotation changes the diagram only. Solar calculations stay the same.", html);
+        Assert.Contains("The sun path is calculated from your location and date.", html);
     }
 
     [Fact]
-    public async Task FallbackKeepsTheGableAndPanelsFixedWhileManualBearingChangesMoveTheRealSunAndCompass()
+    public async Task FallbackRotatesTheHouseWhileKeepingTheCalculatedSunAndCompassFixed()
     {
         var at = DateTimeOffset.Parse("2026-10-10T10:00:00Z");
         var parameters = new Dictionary<string, object?> { ["Latitude"] = 50.095278, ["Longitude"] = 20.070278,
@@ -164,7 +150,7 @@ public class RoofSunDiagramTests
         var initial = await Render(parameters);
         var day = RoofSunGeometry.Day(50.095278, 20.070278, "Europe/Warsaw", at)!;
         var scene = RoofSceneGeometry.Create(RoofSunGeometry.Roofs(4, 25, 230, 3, 40, 50), day, 50.095278, 20.070278, 8, 7);
-        Assert.Equal(-40, scene.FrontYaw);
+        Assert.Equal(0, scene.FrontYaw);
         Assert.Equal(RoofSceneGeometry.Points(scene.Faces.Single(face => face.Kind == "roof" && face.Roof == 1).Points, scene.FrontYaw), RoofPolygon(initial));
         Assert.Contains("class=\"roof-scene-ground\" points=\"" + RoofSceneGeometry.Points(scene.Ground, scene.FrontYaw) + "\"", initial);
         Assert.Contains("class=\"roof-scene-sun-path roof-sun-path\" d=\"" + RoofSceneGeometry.Path(scene.SunPaths[0], scene.FrontYaw) + "\"", initial);
@@ -174,9 +160,9 @@ public class RoofSunDiagramTests
 
         parameters["Roof1Azimuth"] = 270d; parameters["Roof2Azimuth"] = 90d;
         var changed = await Render(parameters);
-        Assert.Equal(RoofPolygon(initial), RoofPolygon(changed));
+        Assert.NotEqual(RoofPolygon(initial), RoofPolygon(changed));
         Assert.Equal(15, System.Text.RegularExpressions.Regex.Matches(changed, "class=\"roof-scene-face roof-scene-panel\"").Count);
-        Assert.NotEqual(System.Text.RegularExpressions.Regex.Match(initial, "roof-scene-sun-path roof-sun-path\" d=\"([^\"]+)\"").Groups[1].Value,
+        Assert.Equal(System.Text.RegularExpressions.Regex.Match(initial, "roof-scene-sun-path roof-sun-path\" d=\"([^\"]+)\"").Groups[1].Value,
             System.Text.RegularExpressions.Regex.Match(changed, "roof-scene-sun-path roof-sun-path\" d=\"([^\"]+)\"").Groups[1].Value);
         Assert.Contains("Azimuth 270° · Tilt 25°", changed); Assert.Contains("Azimuth 90° · Tilt 40°", changed);
         parameters["Roof1Azimuth"] = 230d; parameters["Roof2Azimuth"] = 50d;

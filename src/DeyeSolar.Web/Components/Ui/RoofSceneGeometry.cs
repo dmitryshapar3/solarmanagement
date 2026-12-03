@@ -23,8 +23,8 @@ public static class RoofSceneGeometry
             Math.Tan(r.Tilt * Rad) * Math.Sin(r.Azimuth * Rad), Math.Tan(r.Tilt * Rad) * Math.Cos(r.Azimuth * Rad))).ToArray();
         var referenceBearing = (roofs.FirstOrDefault(r => r.Tilt < 90) ?? roofs.FirstOrDefault())?.Azimuth ?? 0;
         var bearing = referenceBearing * Rad;
-        // The near gable stays square to the viewer, with the first ordinary slope on the left.
-        var frontYaw = (referenceBearing + 270) % 360 - 180;
+        // The compass and Sun use a fixed world view, independent of the house bearing.
+        const double frontYaw = 0;
         double[] World(double x, double y) => [x * Math.Sin(bearing) - y * Math.Cos(bearing), x * Math.Cos(bearing) + y * Math.Sin(bearing)];
         var footprint = LocalFootprint.Select(p => World(p[0], p[1])).ToArray();
         var ridgeHeight = 14 + planes.SelectMany(p => footprint.Select(v => Math.Abs(p.X * v[0] + p.Y * v[1]))).DefaultIfEmpty(0).Max();

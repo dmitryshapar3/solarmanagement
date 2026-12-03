@@ -65,9 +65,9 @@ public class ApplicationOperationsTests
             ContentRootPath = AppContext.BaseDirectory
         });
         builder.Configuration.Sources.Clear();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["urls"] = "http://127.0.0.1:0",
             ["Operations:DatabaseMode"] = "validate", ["ConnectionStrings:DefaultConnection"] = "Server=fixture.invalid;Database=UnknownApi;Encrypt=False",
             ["Auth:PublicBaseUrl"] = "https://fixture.example", ["Auth:DataProtectionKeysPath"] = Path.Combine(directory, "auth"),
             ["Integrations:KeyRingPath"] = Path.Combine(directory, "integrations"),

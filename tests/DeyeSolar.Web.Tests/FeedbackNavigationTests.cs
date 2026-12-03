@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Net;
 using DeyeSolar.Web.Components.Ui;
 using DeyeSolar.Web.Localization;
@@ -55,18 +56,17 @@ public sealed class FeedbackNavigationTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
         var page = await browser.NewPageAsync();
-        await page.RouteAsync("https://feedback.test/**", async route =>
-        {
-            var path = new Uri(route.Request.Url).AbsolutePath.TrimStart('/');
-            var file = Path.GetFullPath(Path.Combine(root, "src/DeyeSolar.Web/wwwroot", path));
-            Assert.StartsWith(Path.Combine(root, "src/DeyeSolar.Web/wwwroot") + Path.DirectorySeparatorChar, file);
-            await route.FulfillAsync(new() { Path = file });
-        });
+        var assets = Path.Combine(root, "src/DeyeSolar.Web/wwwroot");
+        var fontStyles = Regex.Replace(await File.ReadAllTextAsync(Path.Combine(assets, "css/fonts.css")),
+            @"url\(/fonts/([A-Za-z0-9._-]+)\)", match =>
+                $"url(data:font/woff2;base64,{Convert.ToBase64String(File.ReadAllBytes(Path.Combine(assets, "fonts", match.Groups[1].Value)))})");
+        var styles = fontStyles + await File.ReadAllTextAsync(Path.Combine(assets, "css/tokens.css"))
+            + await File.ReadAllTextAsync(Path.Combine(assets, "css/smartsolar.css"));
         foreach (var theme in new[] { "light", "dark" })
         foreach (var width in new[] { 320, 390, 1024, 1440 })
         {
             await page.SetViewportSizeAsync(width, 1000);
-            await page.SetContentAsync($"<!doctype html><html lang='ru' data-theme='{theme}'><meta charset='utf-8'><link rel='stylesheet' href='https://feedback.test/css/fonts.css'><link rel='stylesheet' href='https://feedback.test/css/tokens.css'><link rel='stylesheet' href='https://feedback.test/css/smartsolar.css'><body><div class='app-shell'><aside class='sidebar'></aside><main class='app-content'><div class='two-columns connected-services'>{card}{card}</div></main></div></body></html>");
+            await page.SetContentAsync($"<!doctype html><html lang='ru' data-theme='{theme}'><meta charset='utf-8'><style>{styles}</style><body><div class='app-shell'><aside class='sidebar'></aside><main class='app-content'><div class='two-columns connected-services'>{card}{card}</div></main></div></body></html>");
             await page.EvaluateAsync("document.fonts.ready");
             Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"), $"Page overflow at {width}px / {theme}");
             foreach (var element in await page.Locator(".service-actions .ui-button").AllAsync())

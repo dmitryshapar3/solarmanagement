@@ -1,10 +1,7 @@
-// Dragging orbits only the camera. Explicit buttons rotate the solar frame in
-// house-local 3D axes; only the Y buttons in direction mode edit roof bearings.
+// Fixed east/north/up world frame. Only the house bearing and optional house magnification can change.
 const states = new WeakMap();
 const ns = "http://www.w3.org/2000/svg";
-const normalizeYaw = value => ((value + 180) % 360 + 360) % 360 - 180;
-const frontYaw = scene => normalizeYaw(Number.isFinite(scene?.frontYaw) ? scene.frontYaw : -35);
-const initialCamera = scene => ({ yaw: frontYaw(scene), elevation: 32, zoom: 1 });
+const world = { yaw: 0, elevation: 32, zoom: 1 };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const finitePoint = point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite);
 const radians = degrees => degrees * Math.PI / 180;
@@ -17,21 +14,6 @@ function project(point, camera) {
         depth: depth * Math.cos(elevation) + point[2] * Math.sin(elevation) };
 }
 
-// Right-handed house axes: X across the gable, Y up, Z away from the front.
-// Apply X, then Y, then Z before the independent camera projection. The input
-// ENU solar positions remain immutable, including the location-derived altitude.
-export function rotateSolarPoint(point, houseYaw, angles) {
-    const f = radians(houseYaw), cx = Math.cos(radians(angles.x)), sx = Math.sin(radians(angles.x));
-    const cy = Math.cos(radians(angles.y)), sy = Math.sin(radians(angles.y));
-    const cz = Math.cos(radians(angles.z)), sz = Math.sin(radians(angles.z));
-    const x = point[0] * Math.cos(f) - point[1] * Math.sin(f), y = point[2];
-    const z = -point[0] * Math.sin(f) - point[1] * Math.cos(f);
-    const y1 = y * cx - z * sx, z1 = y * sx + z * cx;
-    const x2 = x * cy + z1 * sy, z2 = -x * sy + z1 * cy;
-    const x3 = x2 * cz - y1 * sz, y3 = x2 * sz + y1 * cz;
-    return [x3 * Math.cos(f) - z2 * Math.sin(f), -x3 * Math.sin(f) - z2 * Math.cos(f), y3];
-}
-
 function element(document, name, className, attributes = {}) {
     const node = document.createElementNS(ns, name);
     node.setAttribute("class", className);
@@ -40,10 +22,11 @@ function element(document, name, className, attributes = {}) {
 }
 
 function draw(state) {
-    const { svg, root, scene, camera } = state;
+    const { svg, root, scene } = state;
+    const camera = { ...world, zoom: state.zoom };
     if (!scene || !Array.isArray(scene.faces)) return;
     const document = svg.ownerDocument, content = document.createDocumentFragment();
-    const skyPoint = point => project(rotateSolarPoint(point, frontYaw(scene), state.sunAngles), camera);
+    const skyPoint = point => project(point, world);
     const projected = points => points.map(point => project(point, camera));
     const coordinates = points => projected(points).map(point => `${point.x.toFixed(3)},${point.y.toFixed(3)}`).join(" ");
     const skyCoordinates = points => points.map(skyPoint).map(point => `${point.x.toFixed(3)},${point.y.toFixed(3)}`).join(" ");
@@ -54,15 +37,6 @@ function draw(state) {
     if (Array.isArray(scene.ground) && scene.ground.length > 2 && scene.ground.every(finitePoint))
         content.appendChild(element(document, "polygon", "roof-scene-ground", { points: skyCoordinates(scene.ground) }));
     for (const axis of scene.axes ?? []) line(axis, "roof-scene-axis", true);
-    for (const path of scene.sunPaths ?? []) {
-        line(path, "roof-scene-sun-path", true);
-        if (Array.isArray(path) && path.length > 4 && path.every(finitePoint)) for (const fraction of [1 / 3, 2 / 3]) {
-            const index = Math.min(path.length - 2, Math.floor(path.length * fraction));
-            const point = skyPoint(path[index]), next = skyPoint(path[index + 1]);
-            const angle = Math.atan2(next.y - point.y, next.x - point.x) * 180 / Math.PI;
-            content.appendChild(element(document, "path", "roof-scene-sun-direction", { d: "M-5 -4L0 0L-5 4", transform: `translate(${point.x} ${point.y}) rotate(${angle})`, fill: "none" }));
-        }
-    }
     // Positive camera depth is nearer the viewer. Coplanar PV tiles stay with
     // their roof so a parent polygon cannot paint over its own far-side cells.
     const validFaces = scene.faces.filter(face => ["wall", "roof", "vertical", "panel"].includes(face.kind) && Array.isArray(face.points) && face.points.length > 2 && face.points.every(finitePoint));
@@ -89,6 +63,15 @@ function draw(state) {
     }
     for (const sceneLine of scene.lines ?? []) {
         if (["ridge", "grid", "bearing"].includes(sceneLine.kind)) line(sceneLine.points, `roof-scene-line roof-scene-${sceneLine.kind}`);
+    }
+    for (const path of scene.sunPaths ?? []) {
+        line(path, "roof-scene-sun-path", true);
+        if (Array.isArray(path) && path.length > 4 && path.every(finitePoint)) for (const fraction of [1 / 3, 2 / 3]) {
+            const index = Math.min(path.length - 2, Math.floor(path.length * fraction));
+            const point = skyPoint(path[index]), next = skyPoint(path[index + 1]);
+            const angle = Math.atan2(next.y - point.y, next.x - point.x) * 180 / Math.PI;
+            content.appendChild(element(document, "path", "roof-scene-sun-direction", { d: "M-5 -4L0 0L-5 4", transform: `translate(${point.x} ${point.y}) rotate(${angle})`, fill: "none" }));
+        }
     }
     for (const point of scene.crossings ?? []) {
         if (!finitePoint(point)) continue;
@@ -124,7 +107,7 @@ function draw(state) {
     svg.setAttribute("data-yaw", String(camera.yaw));
     svg.setAttribute("data-elevation", String(camera.elevation));
     svg.setAttribute("data-zoom", String(camera.zoom));
-    for (const axis of ["x", "y", "z"]) svg.setAttribute(`data-sun-${axis}`, String(state.sunAngles[axis]));
+
     svg.setAttribute("data-direction-editing", String(Boolean(state.orientation?.enabled && !state.orientation.disabled)));
     root.classList.add("scene-ready");
 }
@@ -134,116 +117,94 @@ function schedule(state) {
     state.frame = state.window.requestAnimationFrame(() => { state.frame = null; if (!state.disposed) draw(state); });
 }
 
-function setCamera(state, camera) {
-    state.camera = { yaw: normalizeYaw(camera.yaw), elevation: clamp(camera.elevation, -80, 80), zoom: clamp(camera.zoom, .7, 2.5) };
+function setZoom(state, zoom) {
+    state.zoom = clamp(zoom, .7, 1.14);
     schedule(state);
 }
 
-function rotateSun(state, axis, delta) {
-    if (state.disposed || state.orientation?.disabled || !Number.isFinite(delta)) return;
-    if (axis === "y" && state.orientation?.enabled) rotateDirection(state, delta);
-    else {
-        state.sunAngles[axis] = normalizeYaw(state.sunAngles[axis] + delta);
-        schedule(state);
-    }
-}
-
-function rebase(state) {
-    const points = [...state.pointers.values()];
-    state.gesture = { camera: { ...state.camera }, first: points[0], distance: points.length > 1 ? Math.max(1, Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y)) : null };
-}
-
-// Serialize explicit Y-button edits while the previous draft update is in
-// flight. Pointer and keyboard camera controls never enter this queue.
-function rotateDirection(state, delta) {
-    if (state.disposed || !state.orientation?.enabled || state.orientation.disabled || !Number.isFinite(delta)) return;
-    state.directionPending += delta;
+// Keep reset and rotations in one ordered queue, including on slow connections.
+function changeDirection(state, delta, reset = false) {
+    if (state.disposed || !state.orientation?.enabled || state.orientation.disabled) return;
+    if (reset) {
+        state.directionPending = 0;
+        state.directionReset = true;
+    } else if (Number.isFinite(delta)) state.directionPending += delta;
     const pump = () => {
         if (state.disposed || state.directionInFlight || !state.orientation?.enabled || state.orientation.disabled) return;
+        const resetting = state.directionReset;
         const amount = clamp(Math.trunc(state.directionPending), -360, 360);
-        if (!amount) return;
-        state.directionPending -= amount;
+        if (!resetting && !amount) return;
+        if (resetting) state.directionReset = false;
+        else state.directionPending -= amount;
         const epoch = state.directionEpoch, bridge = state.orientation.bridge;
         state.directionInFlight = true;
         Promise.resolve().then(() => {
             if (state.disposed || state.directionEpoch !== epoch || !state.orientation?.enabled || state.orientation.disabled) return;
-            return bridge.invokeMethodAsync("RotateHouse", amount);
+            return resetting ? bridge.invokeMethodAsync("ResetHouse") : bridge.invokeMethodAsync("RotateHouse", amount);
         })
-            .catch(() => { if (state.directionEpoch === epoch) state.directionPending = 0; })
+            .catch(() => { if (state.directionEpoch === epoch) { state.directionPending = 0; state.directionReset = false; } })
             .finally(() => { state.directionInFlight = false; pump(); });
     };
     pump();
 }
 
 function action(state, name) {
-    const axisAction = /^sun-([xyz])-(minus|plus)$/.exec(name);
-    if (axisAction) { rotateSun(state, axisAction[1], axisAction[2] === "plus" ? 10 : -10); return true; }
-    const camera = { ...state.camera };
     switch (name) {
-        case "zoom-in": camera.zoom *= 1.15; break;
-        case "zoom-out": camera.zoom /= 1.15; break;
-        case "view-left": camera.yaw -= 10; break;
-        case "view-right": camera.yaw += 10; break;
-        case "view-up": camera.elevation += 10; break;
-        case "view-down": camera.elevation -= 10; break;
-        case "reset": setCamera(state, initialCamera(state.scene)); rebase(state); return true;
+        case "house-left":
+        case "house-right":
+            if (!state.orientation?.enabled || state.orientation.disabled) return false;
+            changeDirection(state, name === "house-right" ? 10 : -10);
+            return true;
+        case "house-reset":
+            if (!state.orientation?.enabled || state.orientation.disabled) return false;
+            changeDirection(state, 0, true); return true;
+        case "zoom-in": setZoom(state, state.zoom * 1.14); return true;
+        case "zoom-out": setZoom(state, state.zoom / 1.14); return true;
+        case "reset": setZoom(state, 1); return true;
         default: return false;
     }
-    setCamera(state, camera); rebase(state); return true;
 }
 
 export function mount(root, scene) {
     if (states.has(root)) { update(root, scene); return; }
     const svg = root.querySelector("svg.roof-scene-interactive");
     if (!svg) return;
-    const state = { root, svg, scene, window: svg.ownerDocument.defaultView, camera: initialCamera(scene), sunAngles: { x: 0, y: 0, z: 0 }, frame: null,
-        pointers: new Map(), gesture: null, listeners: [], disposed: false, previousTouchAction: svg.style.touchAction,
-        orientation: null, directionEpoch: 0, directionPending: 0, directionInFlight: false };
+    const state = { root, svg, scene, window: svg.ownerDocument.defaultView, zoom: 1, frame: null,
+        gesture: null, listeners: [], disposed: false, previousTouchAction: svg.style.touchAction,
+        orientation: null, directionEpoch: 0, directionPending: 0, directionReset: false, directionInFlight: false };
     const listen = (target, name, handler, options) => { target.addEventListener(name, handler, options); state.listeners.push(() => target.removeEventListener(name, handler, options)); };
     const end = event => {
-        if (!state.pointers.delete(event.pointerId)) return;
+        if (state.gesture?.pointerId !== event.pointerId) return;
+        state.gesture = null;
         if (svg.hasPointerCapture?.(event.pointerId)) svg.releasePointerCapture(event.pointerId);
-        rebase(state);
     };
     listen(svg, "pointerdown", event => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || !state.orientation?.enabled || state.orientation.disabled || state.gesture) return;
         event.preventDefault();
-        state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        try { svg.setPointerCapture(event.pointerId); } catch { /* A pointer cancelled before capture needs no global listener. */ }
-        rebase(state);
+        state.gesture = { pointerId: event.pointerId, x: event.clientX, carry: 0 };
+        try { svg.setPointerCapture(event.pointerId); } catch { state.gesture = null; }
     });
     listen(svg, "pointermove", event => {
-        if (!state.pointers.has(event.pointerId)) return;
-        event.preventDefault();
-        state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        const points = [...state.pointers.values()], gesture = state.gesture;
-        if (!gesture?.first) return;
-        if (points.length > 1 && gesture.distance !== null) {
-            const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
-            setCamera(state, { ...state.camera, zoom: gesture.camera.zoom * distance / gesture.distance });
-        } else {
-            setCamera(state, { ...gesture.camera,
-                yaw: gesture.camera.yaw + (points[0].x - gesture.first.x) * .6,
-                elevation: gesture.camera.elevation - (points[0].y - gesture.first.y) * .6 });
-        }
+        const gesture = state.gesture;
+        if (gesture?.pointerId !== event.pointerId) return;
+        const width = svg.getBoundingClientRect?.().width || 360;
+        const movement = gesture.carry + (event.clientX - gesture.x) * 240 / width;
+        const degrees = Math.trunc(movement);
+        gesture.x = event.clientX;
+        gesture.carry = movement - degrees;
+        if (degrees) changeDirection(state, degrees);
     });
     for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) listen(svg, name, end);
-    listen(svg, "wheel", event => {
-        event.preventDefault();
-        const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 320 : 1);
-        setCamera(state, { ...state.camera, zoom: state.camera.zoom * Math.exp(clamp(-pixels * .002, -1, 1)) });
-        rebase(state);
-    }, { passive: false });
     listen(svg, "keydown", event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const name = { ArrowLeft: "view-left", ArrowRight: "view-right", ArrowUp: "view-up", ArrowDown: "view-down", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "_": "zoom-out", Home: "reset" }[event.key];
+        const name = { ArrowLeft: "house-left", ArrowRight: "house-right", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "_": "zoom-out", Home: "reset" }[event.key];
         if (name && action(state, name)) { event.preventDefault(); event.stopPropagation(); }
     });
     listen(root, "click", event => {
         const button = event.target.closest?.("[data-roof-action]");
         if (button && root.contains(button) && !button.disabled && action(state, button.dataset.roofAction)) event.preventDefault();
     });
-    svg.style.touchAction = "none";
+    svg.style.touchAction = "pan-y";
     states.set(root, state);
     draw(state);
 }
@@ -251,16 +212,13 @@ export function mount(root, scene) {
 export function update(root, scene) {
     const state = states.get(root);
     if (!state) { mount(root, scene); return; }
-    state.camera.yaw = normalizeYaw(state.camera.yaw + normalizeYaw(frontYaw(scene) - frontYaw(state.scene)));
     state.scene = scene;
-    rebase(state);
     schedule(state);
 }
 
 export function updateOrientation(root, scene, enabled, disabled, bridge, bearing) {
     const state = states.get(root);
     if (!state || state.disposed) return;
-    state.camera.yaw = normalizeYaw(state.camera.yaw + normalizeYaw(frontYaw(scene) - frontYaw(state.scene)));
     state.scene = scene;
     configureOrientation(root, enabled, disabled, bridge, bearing);
 }
@@ -272,10 +230,12 @@ export function configureOrientation(root, enabled, disabled, bridge, bearing) {
     if (!state.orientation || state.orientation.enabled !== next.enabled || state.orientation.disabled !== next.disabled || state.orientation.bridge !== bridge) {
         state.directionEpoch++;
         state.directionPending = 0;
+        state.directionReset = false;
+        if (state.gesture && state.svg.hasPointerCapture?.(state.gesture.pointerId)) state.svg.releasePointerCapture(state.gesture.pointerId);
+        state.gesture = null;
     }
     state.orientation = next;
-    if (!enabled || disabled) state.directionPending = 0;
-    rebase(state);
+    if (!enabled || disabled) { state.directionPending = 0; state.directionReset = false; }
     schedule(state);
 }
 
@@ -286,8 +246,8 @@ export function dispose(root) {
     state.directionPending = 0;
     if (state.frame !== null) state.window.cancelAnimationFrame(state.frame);
     for (const remove of state.listeners) remove();
-    for (const id of state.pointers.keys()) if (state.svg.hasPointerCapture?.(id)) state.svg.releasePointerCapture(id);
-    state.pointers.clear();
+    if (state.gesture && state.svg.hasPointerCapture?.(state.gesture.pointerId)) state.svg.releasePointerCapture(state.gesture.pointerId);
+    state.gesture = null;
     state.svg.style.touchAction = state.previousTouchAction;
     state.svg.replaceChildren();
     root.classList.remove("scene-ready");

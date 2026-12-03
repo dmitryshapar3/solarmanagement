@@ -131,9 +131,9 @@ test("house-direction controls keep fractional roof separation and change only t
     await h.change("Compass bearing · degrees", "349.5"); await h.change("Compass bearing · degrees", "169.25", 1);
     const beforePanels = [h.field("Panel count").props.value, h.field("Panel count", 1).props.value];
     await act(async () => { h.renderer.root.findByProps({ accessibilityLabel: "Set house direction" }).props.onPress(); });
-    await act(async () => { h.renderer.root.findByProps({ testID: "sun-x-plus" }).props.onPress(); h.renderer.root.findByProps({ testID: "sun-z-minus" }).props.onPress(); });
     assert.equal(h.puts.length, 0); assert.equal(h.field("Compass bearing · degrees").props.value, "349.5"); assert.equal(h.field("Compass bearing · degrees", 1).props.value, "169.25");
-    const captured = h.renderer.root.findByProps({ testID: "sun-y-plus" }).props.onPress;
+    const capturedReset = h.renderer.root.findByProps({ accessibilityLabel: "Reset house direction" }).props.onPress;
+    const captured = h.renderer.root.findByProps({ testID: "house-heading-plus" }).props.onPress;
     await act(async () => { captured(); captured(); });
     assert.equal(h.puts.length, 0); assert.equal(h.field("Compass bearing · degrees").props.value, "9.5"); assert.equal(h.field("Compass bearing · degrees", 1).props.value, "189.25");
     assert.equal(h.field("Compass bearing · degrees").props.error, null); assert.equal(h.header().props.disabled, false);
@@ -141,6 +141,14 @@ test("house-direction controls keep fractional roof separation and change only t
     await h.pressSave(); assert.equal(h.puts.length, 1);
     assert.deepEqual([h.puts[0].site.solarEstimate.roof1Azimuth, h.puts[0].site.solarEstimate.roof2Azimuth], [9.5, 189.25]);
     assert.equal(h.puts[0].expectedVersion, "revision-original");
+    await act(async () => captured());
+    await h.change("Site name", "Keep unrelated draft");
+    assert.equal(h.field("Compass bearing · degrees").props.value, "19.5");
+    await act(async () => capturedReset());
+    assert.equal(h.field("Compass bearing · degrees").props.value, "9.5");
+    assert.equal(h.field("Compass bearing · degrees", 1).props.value, "189.25");
+    assert.equal(h.field("Site name").props.value, "Keep unrelated draft");
+    assert.equal(h.puts.length, 1);
     await h.change("Compass bearing · degrees", "359.5"); assert.equal(h.field("Compass bearing · degrees").props.error, null); assert.equal(h.header().props.disabled, false);
     await h.change("Compass bearing · degrees", "360"); assert.ok(h.field("Compass bearing · degrees").props.error); assert.equal(h.header().props.disabled, true);
   } finally { await h.close(); }

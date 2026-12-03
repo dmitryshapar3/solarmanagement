@@ -72,6 +72,17 @@ export function SolarSiteScreen() {
       return { ...current, site: { ...current.site, solarEstimate: { ...solar, roof1Azimuth: rotate(solar.roof1Azimuth), roof2Azimuth: rotate(solar.roof2Azimuth) } } };
     });
   }
+  const savedHeading = r.saved?.site.solarEstimate;
+  function resetHouseDirection() {
+    if (disabled || !savedHeading || !Number.isFinite(savedHeading.roof1Azimuth) || !Number.isFinite(savedHeading.roof2Azimuth)) return;
+    const { roof1Azimuth, roof2Azimuth } = savedHeading;
+    r.setDraft(current => {
+      if (!current) return current;
+      const solar = current.site.solarEstimate;
+      if (solar.roof1Azimuth === roof1Azimuth && solar.roof2Azimuth === roof2Azimuth) return current;
+      return { ...current, site: { ...current.site, solarEstimate: { ...solar, roof1Azimuth, roof2Azimuth } } };
+    });
+  }
   const numberField = (key: "latitude" | "longitude" | "roof1Kwp" | "roof2Kwp" | "roof1Tilt" | "roof2Tilt" | "roof1Azimuth" | "roof2Azimuth", label: string, unit?: string) => s ? <SettingNumberField key={key} label={label} value={s[key]} onValue={value => field(key, value)} minimum={key === "latitude" ? -90 : key === "longitude" ? -180 : 0} maximum={key === "latitude" ? 90 : key === "longitude" ? 180 : key.includes("Tilt") ? 90 : key.includes("Azimuth") ? 360 : 1000} isBearing={key.includes("Azimuth")} legacyBearing={key.includes("Azimuth") ? r.saved?.site.solarEstimate[key] : undefined} editable={!disabled} unit={unit} /> : null;
   return <InstallationForm title="Solar site" resource={r} invalid={Boolean(s && (settingNumberError(s.latitude, -90, 90) || settingNumberError(s.longitude, -180, 180) || settingNumberError(s.roof1Kwp, 0, 1000) || settingNumberError(s.roof2Kwp, 0, 1000) || s.roof1Kwp + s.roof2Kwp <= 0 || settingNumberError(s.roof1Tilt, 0, 90) || settingNumberError(s.roof2Tilt, 0, 90) || settingBearingError(s.roof1Azimuth, r.saved?.site.solarEstimate.roof1Azimuth) || settingBearingError(s.roof2Azimuth, r.saved?.site.solarEstimate.roof2Azimuth) || settingTimeZoneError(s.timeZoneId) || panelCountError(s.roof1PanelCount) || panelCountError(s.roof2PanelCount) || panelsPerRowError(s.roof1PanelsPerRow, s.roof1PanelCount) || panelsPerRowError(s.roof2PanelsPerRow, s.roof2PanelCount)))}>{s ? <>
     <Card style={{ gap: 14 }}><SectionTitle title="Location" /><TextField label="Site name" value={s.locationLabel} onChangeText={value => field("locationLabel", value)} editable={!disabled} />
@@ -83,7 +94,8 @@ export function SolarSiteScreen() {
       <TextField label="Forecast time zone" value={s.timeZoneId} onChangeText={value => field("timeZoneId", value)} editable={!disabled} helper="Use a time zone such as Europe/Warsaw." error={settingTimeZoneError(s.timeZoneId)} />
       <Text style={{ fontSize: 13, color: colors.ink3 }}>{t("Location is used only when you tap the button. It helps estimate sunlight at your solar site.")}</Text>
     </Card>
-    <Card><RoofSunDiagram site={s} directionDisabled={disabled} onOrientationChange={disabled || !Number.isFinite(s.roof1Azimuth) || !Number.isFinite(s.roof2Azimuth) ? undefined : rotateHouse} /></Card>
+    <Card><RoofSunDiagram site={s} directionDisabled={disabled} onOrientationChange={disabled || !Number.isFinite(s.roof1Azimuth) || !Number.isFinite(s.roof2Azimuth) ? undefined : rotateHouse}
+      onOrientationReset={savedHeading ? resetHouseDirection : undefined} /></Card>
     {[1, 2].map(array => <Card key={array} style={{ gap: 14 }}><SectionTitle title={t("Solar array {0}", array)} />
       <SettingPanelField value={array === 1 ? s.roof1PanelCount : s.roof2PanelCount} onValue={value => field(array === 1 ? "roof1PanelCount" : "roof2PanelCount", value)} editable={!disabled} />
       <SettingPanelField rows value={array === 1 ? s.roof1PanelsPerRow : s.roof2PanelsPerRow} count={array === 1 ? s.roof1PanelCount : s.roof2PanelCount} onValue={value => field(array === 1 ? "roof1PanelsPerRow" : "roof2PanelsPerRow", value)} editable={!disabled} />

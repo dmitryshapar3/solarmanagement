@@ -23,5 +23,11 @@
   "Drag to change view · Scroll to zoom",
   "Drag to change view · Pinch to zoom",
   "X and Z adjust the diagram only. Y sets the roof azimuth.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.",
+  "Drag to rotate the house",
+  "Pinch to zoom",
+  "The sun path is calculated from your location and date.",
+  "Reset house direction",
+  "Rotate house clockwise",
+  "Rotate house counterclockwise"
 ]

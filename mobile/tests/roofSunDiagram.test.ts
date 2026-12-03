@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import React from "react";
 import { act, create } from "react-test-renderer";
-import { DEFAULT_ROOF_CAMERA, diagramRoofs, fixedGableRoofCamera, normalizeRoofCamera, normalizeSunRotationAngle, orbitRoofGesture, projectRoofPoint, projectSunFramePoint, roofCameraFromView, roofMesh, rotateSolarPoint, sunDay, sunFramePath3, sunPoint3, sunPosition, type Point3, type RoofSunSite, type SolarRotation } from "../src/ui/forms/roofSunGeometry";
+import { DEFAULT_ROOF_CAMERA, diagramRoofs, houseDragDelta, pinchRoofZoom, projectRoofPoint, roofMesh, roofPath3, sunDay, sunPoint3, sunPosition, type Point3, type RoofSunSite } from "../src/ui/forms/roofSunGeometry";
 import { globals, uiHarness } from "./support/uiHarness";
 
 const site: RoofSunSite = { latitude: 50.095278, longitude: 20.070278, timeZoneId: "Europe/Warsaw", roof1Kwp: 4.32, roof1Tilt: 25, roof1Azimuth: 230, roof2Kwp: 3.78, roof2Tilt: 25, roof2Azimuth: 50 };
@@ -119,7 +119,7 @@ test("larger initial building keeps the camera and sun context at their original
   assert.ok(Math.abs(mesh.scale - 176 / Math.hypot(80, 64)) < 1e-9);
   const oldExtent = Math.max(Math.max(...mesh.footprint.map(p => p.x)) - Math.min(...mesh.footprint.map(p => p.x)), Math.max(...mesh.footprint.map(p => p.y)) - Math.min(...mesh.footprint.map(p => p.y))) / mesh.scale;
   assert.ok(mesh.scale / (112 / oldExtent) > 1.5, "The ordinary house and its individual modules are at least 50% larger");
-  assert.deepEqual(DEFAULT_ROOF_CAMERA, { yaw: -35, elevation: 32, zoom: 1 });
+  assert.deepEqual(DEFAULT_ROOF_CAMERA, { yaw: 0, elevation: 32, zoom: 1 });
   assert.ok(close(sunPoint3({ azimuth: 90, elevation: 0 }), { x: 110, y: 0, z: 0 }));
   assert.ok(close(sunPoint3({ azimuth: 0, elevation: 0 }, 124), { x: 0, y: 124, z: 0 }));
   assert.deepEqual(mesh.faces.filter(face => face.roofNumber).map(face => face.panelTiles.length), [8, 7]);
@@ -158,29 +158,6 @@ test("turning both roof bearings preserves house size, module placement and dist
   }
 });
 
-test("fixed gable camera follows the active roof reference, preserving roof sides and zoom", () => {
-  let reference: Point3[] | undefined;
-  for (const [azimuth, yaw] of [[0, 90], [50, 140], [230, -40], [360, 90]] as const) {
-    const draft = { ...site, roof1Azimuth: azimuth, roof2Azimuth: (azimuth + 180) % 360, roof1PanelCount: 8, roof2PanelCount: 7 };
-    const camera = fixedGableRoofCamera(draft, 1.2), mesh = roofMesh(draft);
-    assert.deepEqual(camera, { yaw, elevation: 32, zoom: 1.2 });
-    const ridge = mesh.ridge[0]!.map(point => projectRoofPoint(point, camera));
-    assert.ok(Math.abs(ridge[0]!.x - ridge[1]!.x) < 1e-7, "The ridge points directly toward the viewer");
-    for (const face of mesh.faces.filter(face => face.roofNumber)) {
-      const averageX = face.points.reduce((sum, point) => sum + projectRoofPoint(point, camera).x, 0) / face.points.length;
-      assert.ok(face.roofNumber === 1 ? averageX < 160 : averageX > 160, "Roof 1 remains left and roof 2 right");
-    }
-    const projected = mesh.faces.flatMap(face => [...face.points, ...face.panelTiles.flat(), ...face.grid.flat()].map(point => projectRoofPoint(point, camera)));
-    if (reference) for (let i = 0; i < reference.length; ++i) assert.ok(close(reference[i]!, projected[i]!, 1e-6), "Compass changes cannot turn the building away from its gable");
-    else reference = projected;
-  }
-  assert.equal(fixedGableRoofCamera({ ...site, roof1Tilt: 90 }).yaw, 140, "A remaining nonvertical slope defines the house reference");
-  assert.equal(fixedGableRoofCamera({ ...site, roof1Tilt: 90, roof2Tilt: 90 }).yaw, -40);
-  assert.equal(fixedGableRoofCamera({ ...site, roof1Kwp: 0 }).yaw, 140);
-  assert.equal(fixedGableRoofCamera({ ...site, roof1Kwp: 0, roof2Kwp: 0 }).yaw, 90);
-  assert.equal(fixedGableRoofCamera(site, 9).zoom, 2.5); assert.equal(fixedGableRoofCamera(site, -1).zoom, .7);
-});
-
 test("orthographic camera preserves physical directions, depth and proportional zoom", () => {
   const camera = { yaw: 0, elevation: 30, zoom: 1 }, origin = projectRoofPoint({ x: 0, y: 0, z: 0 }, camera), east = projectRoofPoint({ x: 20, y: 0, z: 0 }, camera), north = projectRoofPoint({ x: 0, y: 20, z: 0 }, camera), above = projectRoofPoint({ x: 0, y: 0, z: 20 }, camera);
   assert.ok(east.x > origin.x && north.y > origin.y && north.z > origin.z && above.y < origin.y && above.z > origin.z);
@@ -190,90 +167,16 @@ test("orthographic camera preserves physical directions, depth and proportional 
   assert.ok(close(sunPoint3({ azimuth: 0, elevation: 90 }), { x: 0, y: 0, z: 110 }));
 });
 
-test("camera yaw offsets survive manual bearing edits and discard without changing the relative house view", () => {
-  const view = { yaw: 27, elevation: -13, zoom: 1.2 }, before = roofMesh(site), initial = roofCameraFromView(site, view);
-  assert.deepEqual(initial, { yaw: -13, elevation: -13, zoom: 1.2 });
-  for (const bearing of [0, 50, 230, 360]) {
-    const draft = { ...site, roof1Azimuth: bearing, roof2Azimuth: (bearing + 180) % 360 }, mesh = roofMesh(draft), camera = roofCameraFromView(draft, view);
-    assert.equal(camera.elevation, view.elevation); assert.equal(camera.zoom, view.zoom);
-    for (const face of before.faces) {
-      const after = mesh.faces.find(candidate => candidate.id === face.id)!;
-      for (let i = 0; i < face.points.length; ++i) assert.ok(close(projectRoofPoint(face.points[i]!, initial), projectRoofPoint(after.points[i]!, camera), 1e-6));
-    }
-  }
-  assert.deepEqual(roofCameraFromView(site, view), initial, "Discard derives the original front plus the existing orbit offset");
-});
-
-test("sun XYZ uses a right-handed house frame and applies true Rx then Ry then Rz rotations", () => {
-  const zero = { x: 0, y: 0, z: 0 }, east = { x: 1, y: 0, z: 0 }, up = { x: 0, y: 0, z: 1 }, south = { x: 0, y: -1, z: 0 };
-  assert.ok(close(rotateSolarPoint(up, 0, { ...zero, x: 90 }), south));
-  assert.ok(close(rotateSolarPoint(south, 0, { ...zero, y: 90 }), east));
-  assert.ok(close(rotateSolarPoint(east, 0, { ...zero, z: 90 }), up));
-  assert.ok(close(rotateSolarPoint(east, 0, { x: 90, y: 90, z: 90 }), { x: 0, y: 1, z: 0 }), "The noncommuting XYZ order is explicit");
-  assert.ok(close(rotateSolarPoint(up, 90, { ...zero, x: 90 }), { x: -1, y: 0, z: 0 }), "Axes follow the house front, not the camera orbit");
-  assert.equal(normalizeSunRotationAngle(540), -180); assert.equal(normalizeSunRotationAngle(-181), 179); assert.equal(normalizeSunRotationAngle(NaN), 0);
-  assert.ok(Math.abs(normalizeSunRotationAngle(.3) - .3) < 1e-9);
-});
-
-test("rigid solar rotations preserve the world arc, its center and physical solar calculations", () => {
-  const camera = fixedGableRoofCamera(site), at = Date.parse("2026-10-09T10:00:00Z"), day = sunDay(site.latitude, site.longitude, site.timeZoneId, at)!;
-  const before = JSON.stringify(day), position = sunPosition(site.latitude, site.longitude, at), points = day.paths[0]!.map(point => sunPoint3(point));
-  for (const angles of [{ x: 0, y: 0, z: 0 }, { x: -180, y: 20, z: 10.5 }, { x: 37.3, y: -90, z: 179.9 }, { x: 90, y: 90, z: 90 }]) {
-    assert.ok(close(projectSunFramePoint({ x: 0, y: 0, z: 0 }, camera, camera.yaw, angles), { x: 160, y: 180, z: 0 }));
-    const rotated = points.map(point => rotateSolarPoint(point, camera.yaw, angles));
-    for (let i = 0; i < points.length; ++i) {
-      assert.ok(Math.abs(Math.hypot(...Object.values(rotated[i]!)) - 110) < 1e-8);
-      if (i) assert.ok(Math.abs(Math.hypot(...Object.values(subtract(points[i]!, points[i - 1]!))) - Math.hypot(...Object.values(subtract(rotated[i]!, rotated[i - 1]!)))) < 1e-8);
-    }
-    assert.ok(close(projectSunFramePoint(points[0]!, camera, camera.yaw, angles), projectRoofPoint(rotated[0]!, camera)));
-  }
-  assert.equal(JSON.stringify(day), before); assert.deepEqual(sunPosition(site.latitude, site.longitude, at), position);
-});
-
-test("orbit clamps its camera and pinch never introduces rotation or touch-count jumps", () => {
-  assert.deepEqual(normalizeRoofCamera({ yaw: 725, elevation: 100, zoom: 9 }), { yaw: 5, elevation: 80, zoom: 2.5 });
-  assert.deepEqual(normalizeRoofCamera({ yaw: NaN, elevation: -100, zoom: -1 }), { yaw: -35, elevation: -80, zoom: .7 });
+test("twists, touch transitions and vertical drags cannot rotate the world", () => {
   const one = [{ pageX: 10, pageY: 20 }], two = [...one, { pageX: 110, pageY: 20 }];
-  assert.deepEqual(orbitRoofGesture({ ...DEFAULT_ROOF_CAMERA }, one, two), DEFAULT_ROOF_CAMERA);
-  const pinched = orbitRoofGesture({ ...DEFAULT_ROOF_CAMERA }, two, [one[0]!, { pageX: 210, pageY: 20 }]);
-  assert.equal(pinched.zoom, 2); assert.equal(pinched.yaw, -35); assert.equal(pinched.elevation, 32);
-  assert.deepEqual(orbitRoofGesture(pinched, two, one), pinched);
-  assert.deepEqual(orbitRoofGesture(pinched, one, [{ pageX: NaN, pageY: 20 }]), pinched);
-  const orbited = orbitRoofGesture(pinched, one, [{ pageX: 40, pageY: -1000 }]); assert.equal(orbited.elevation, 80); assert.equal(orbited.zoom, 2); assert.notEqual(orbited.yaw, pinched.yaw);
-});
-
-test("native drag, accessibility orbit and pinch change only the camera, with cancellation and reset", async () => {
-  globals.IS_REACT_ACT_ENVIRONMENT = true; let renderer: ReturnType<typeof create> | undefined;
-  try {
-    const RoofSunDiagram = (await uiHarness('export { RoofSunDiagram } from "./src/ui/forms/RoofSunDiagram";', { stubComponents: true })).RoofSunDiagram!;
-    const at = Date.parse("2026-10-09T10:00:00Z"), changes: number[] = [];
-    await act(async () => { renderer = create(React.createElement(RoofSunDiagram, { site, at, onOrientationChange: (delta: number) => changes.push(delta) })); });
-    const scene = () => renderer!.root.findByProps({ testID: "roof-sun-orbit" });
-    const event = (points: [number, number][]) => ({ nativeEvent: { touches: points.map(([pageX, pageY]) => ({ pageX, pageY })) } });
-    const path = () => renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d;
-    const house = () => renderer!.root.findByProps({ testID: "roof-sun-face-roof-1" }).props.d;
-    const initialPath = path(), initialHouse = house();
-    assert.equal(scene().props.onStartShouldSetResponder(), true); assert.equal(scene().props.onResponderTerminationRequest(), false);
-    assert.equal(renderer!.root.findByProps({ testID: "roof-sun-diagram" }).props.onStartShouldSetResponder, undefined);
-    await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Set house direction" }).props.onPress(); });
-    await act(async () => { scene().props.onResponderGrant(event([[0, 0]])); scene().props.onResponderMove(event([[35, 10]])); });
-    assert.notEqual(path(), initialPath); assert.notEqual(house(), initialHouse); assert.deepEqual(changes, []);
-    const view = { yaw: 21, elevation: 28.5, zoom: 1 }, camera = roofCameraFromView(site, view), day = sunDay(site.latitude, site.longitude, site.timeZoneId, at)!;
-    assert.equal(path(), sunFramePath3(day.paths[0]!.map(p => sunPoint3(p)), camera, fixedGableRoofCamera(site).yaw, { x: 0, y: 0, z: 0 }), "Drag cannot change any solar rotation angle");
-    await act(async () => { scene().props.onResponderStart(event([[35, 10], [135, 10]])); scene().props.onResponderMove(event([[35, 10], [235, 10]])); });
-    assert.equal(scene().props.accessibilityValue.now, 200);
-    const pinchedPath = path();
-    await act(async () => { scene().props.onResponderEnd(event([[35, 10]])); scene().props.onResponderMove(event([[35, 10]])); scene().props.onResponderTerminate(); scene().props.onResponderMove(event([[100, 100]])); });
-    assert.equal(path(), pinchedPath, "Touch count changes and cancellation never jump the view");
-    await act(async () => { scene().props.onAccessibilityAction({ nativeEvent: { actionName: "increment" } }); });
-    assert.equal(scene().props.accessibilityValue.now, 220);
-    await act(async () => { scene().props.onAccessibilityAction({ nativeEvent: { actionName: "camera-left" } }); scene().props.onAccessibilityAction({ nativeEvent: { actionName: "camera-up" } }); });
-    assert.notEqual(path(), pinchedPath); assert.deepEqual(changes, []);
-    const beforeUnknownAction = path(); await act(async () => { scene().props.onAccessibilityAction({ nativeEvent: { actionName: "unknown" } }); }); assert.equal(path(), beforeUnknownAction);
-    for (const axis of ["x", "y", "z"]) for (const sign of ["minus", "plus"]) assert.equal(renderer!.root.findByProps({ testID: `sun-${axis}-${sign}` }).props.accessibilityRole, "button");
-    await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Reset view" }).props.onPress(); });
-    assert.equal(scene().props.accessibilityValue.now, 100); assert.equal(path(), initialPath); assert.equal(house(), initialHouse); assert.deepEqual(changes, []);
-  } finally { await act(async () => renderer?.unmount()); delete globals.IS_REACT_ACT_ENVIRONMENT; }
+  assert.equal(houseDragDelta(one, two), 0);
+  assert.equal(houseDragDelta(two, one), 0);
+  assert.equal(houseDragDelta(one, [{ pageX: 10, pageY: 180 }]), 0);
+  assert.equal(houseDragDelta(one, [{ pageX: 60, pageY: 40 }]), 30);
+  assert.equal(houseDragDelta(one, [{ pageX: NaN, pageY: 40 }]), 0);
+  assert.equal(pinchRoofZoom(1, two, [one[0]!, { pageX: 210, pageY: 20 }]), 2);
+  assert.equal(pinchRoofZoom(1, one, two), 1);
+  assert.equal(pinchRoofZoom(1, two, [one[0]!, { pageX: Infinity, pageY: 20 }]), 1);
 });
 
 test("each configured module is a whole 1:1.7 rectangle inside the true sloping facet, including1000 modules", () => {
@@ -322,7 +225,7 @@ test("unknown, zero and invalid counts never invent panels from kWp or a fake PV
   assert.deepEqual(a.faces.map(face => face.panelTiles), b.faces.map(face => face.panelTiles), "Capacity cannot infer or alter known panel placement");
 });
 
-test("native individual panels redraw on count/row drafts while retaining orbit and showing unknowncount hint", async () => {
+test("native individual panels redraw on count/row drafts while retaining zoom and showing unknown count hint", async () => {
   globals.IS_REACT_ACT_ENVIRONMENT = true; let renderer: ReturnType<typeof create> | undefined;
   try {
     const RoofSunDiagram = (await uiHarness('export { RoofSunDiagram } from "./src/ui/forms/RoofSunDiagram";', { stubComponents: true })).RoofSunDiagram!;
@@ -331,7 +234,7 @@ test("native individual panels redraw on count/row drafts while retaining orbit 
     const tiles = () => renderer!.root.findAll(node => typeof node.props.testID === "string" && node.props.testID.startsWith("roof-sun-panel-"));
     assert.equal(tiles().length, 7); const before = tiles()[0]!.props.d;
     const label = renderer!.root.findByProps({ testID: "roof-sun-label-1" });
-    const maximumY = Math.max(...roofMesh(props).faces.find(face => face.roofNumber === 1)!.points.map(point => projectRoofPoint(point, fixedGableRoofCamera(props)).y));
+    const maximumY = Math.max(...roofMesh(props).faces.find(face => face.roofNumber === 1)!.points.map(point => projectRoofPoint(point, DEFAULT_ROOF_CAMERA).y));
     const labelY = Number(label.props.transform.match(/translate\([^ ]+ ([^)]+)\)/)[1]);
     assert.ok(Math.abs(labelY - maximumY - 12) < 1e-7, "Roof badge stays below the facet rather than obscuring modules");
     const svgChildren = renderer!.root.findByType("Svg").children;
@@ -343,96 +246,82 @@ test("native individual panels redraw on count/row drafts while retaining orbit 
   } finally { await act(async () => renderer?.unmount()); delete globals.IS_REACT_ACT_ENVIRONMENT; }
 });
 
-test("native manual bearing drafts, discard, reset and remount derive the same gable without correction drift", async () => {
+test("fixed world orientation, computed solar path and compass remain fixed across bearing drafts", async () => {
   globals.IS_REACT_ACT_ENVIRONMENT = true; let renderer: ReturnType<typeof create> | undefined;
   try {
     const RoofSunDiagram = (await uiHarness('export { RoofSunDiagram } from "./src/ui/forms/RoofSunDiagram";', { stubComponents: true })).RoofSunDiagram!;
-    const at = Date.parse("2026-10-09T10:00:00Z"), initial = { ...site, roof1Azimuth: 349.5, roof2Azimuth: 169.5, roof1PanelCount: 8, roof2PanelCount: 7 };
+    const at = Date.parse("2026-12-03T10:29:00Z");
+    const initial = { ...site, roof1PanelCount: 8, roof2PanelCount: 7 }, day = sunDay(site.latitude, site.longitude, site.timeZoneId, at)!;
     await act(async () => { renderer = create(React.createElement(RoofSunDiagram, { site: initial, at })); });
-    const paths = () => Object.fromEntries(renderer!.root.findAll(node => typeof node.props.testID === "string" && /^roof-sun-(?:face-|panel-|ridge$)/.test(node.props.testID)).map(node => [node.props.testID, node.props.d]));
-    const initialHouse = paths(), initialSun = renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d;
-    const changed = { ...initial, roof1Azimuth: 9.5, roof2Azimuth: 189.5 };
+    const node = (id: string) => renderer!.root.findByProps({ testID: id });
+    const house = () => node("roof-sun-ridge").props.d, arc = () => node("roof-sun-path").props.d;
+    const cardinal = (key: string) => { const { x, y } = node("roof-sun-cardinal-" + key).props; return { x, y }; };
+    const compass = () => ["N", "E", "S", "W"].map(cardinal);
+    const before = { house: house(), arc: arc(), compass: compass(), now: node("roof-sun-current").props.transform };
+    const svgChildren = renderer!.root.findByType("Svg").children;
+    const houseLayer = svgChildren.indexOf(node("roof-sun-ridge"));
+    assert.ok(svgChildren.findIndex(child => typeof child !== "string" && child.children.includes(node("roof-sun-path"))) > houseLayer, "Sun path is drawn above the house");
+    assert.equal(before.arc, roofPath3(day.paths[0]!.map(p => sunPoint3(p)), DEFAULT_ROOF_CAMERA));
+    assert.ok(cardinal("N").y > cardinal("S").y && cardinal("E").x > cardinal("W").x);
+    const changed = { ...initial, roof1Azimuth: 280, roof2Azimuth: 100 };
     await act(async () => { renderer!.update(React.createElement(RoofSunDiagram, { site: changed, at })); });
-    assert.deepEqual(paths(), initialHouse, "A manual draft crossing north preserves the front of every roof and module");
-    assert.notEqual(renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d, initialSun);
+    assert.notEqual(house(), before.house);
+    assert.deepEqual({ arc: arc(), compass: compass(), now: node("roof-sun-current").props.transform }, { arc: before.arc, compass: before.compass, now: before.now });
     await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Zoom in" }).props.onPress(); });
-    assert.equal(renderer!.root.findByProps({ testID: "roof-sun-orbit" }).props.accessibilityValue.now, 120);
-    await act(async () => { renderer!.update(React.createElement(RoofSunDiagram, { site: initial, at })); });
-    assert.equal(renderer!.root.findByProps({ testID: "roof-sun-orbit" }).props.accessibilityValue.now, 120, "Discarding the draft preserves the chosen zoom");
+    assert.equal(node("roof-sun-orbit").props.accessibilityValue.now, 120);
+    assert.equal(arc(), before.arc); assert.deepEqual(compass(), before.compass);
+    await act(async () => renderer!.update(React.createElement(RoofSunDiagram, { site: initial, at })));
+    assert.equal(node("roof-sun-orbit").props.accessibilityValue.now, 120, "Discard preserves house zoom");
     await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Reset view" }).props.onPress(); });
-    assert.deepEqual(paths(), initialHouse); assert.equal(renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d, initialSun);
-    await act(async () => { renderer!.unmount(); renderer = create(React.createElement(RoofSunDiagram, { site: initial, at })); });
-    assert.deepEqual(paths(), initialHouse); assert.equal(renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d, initialSun);
+    assert.equal(house(), before.house); assert.equal(arc(), before.arc);
   } finally { await act(async () => renderer?.unmount()); delete globals.IS_REACT_ACT_ENVIRONMENT; }
 });
 
-test("native XYZ buttons rotate the complete sky rigidly while every house pixel and physical solar datum stays unchanged", async () => {
+test("heading buttons, drag and accessibility change only the draft; stale handlers are inert", async () => {
   globals.IS_REACT_ACT_ENVIRONMENT = true; let renderer: ReturnType<typeof create> | undefined;
   try {
     const RoofSunDiagram = (await uiHarness('export { RoofSunDiagram } from "./src/ui/forms/RoofSunDiagram";', { stubComponents: true })).RoofSunDiagram!;
-    const at = Date.parse("2026-10-09T10:00:00Z"), draft = { ...site, roof1PanelCount: 8, roof2PanelCount: 7 }, snapshot = JSON.stringify(draft), day = sunDay(site.latitude, site.longitude, site.timeZoneId, at)!;
-    await act(async () => { renderer = create(React.createElement(RoofSunDiagram, { site: draft, at })); });
-    const scene = () => renderer!.root.findByProps({ testID: "roof-sun-orbit" });
-    const path = () => renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d;
-    const house = () => Object.fromEntries(renderer!.root.findAll(node => typeof node.props.testID === "string" && /^roof-sun-(?:face-|panel-|ridge$|label-)/.test(node.props.testID)).map(node => [node.props.testID, node.props.d ?? node.props.transform]));
-    const initialHouse = house(), initialPath = path(), description = scene().props.accessibilityLabel, camera = fixedGableRoofCamera(draft), frontYaw = camera.yaw;
-    const angles: SolarRotation = { x: 0, y: 0, z: 0 };
-    const expectedPath = () => sunFramePath3(day.paths[0]!.map(point => sunPoint3(point)), camera, frontYaw, angles);
-    for (const axis of ["x", "y", "z"] as const) {
-      await act(async () => { renderer!.root.findByProps({ testID: `sun-${axis}-plus` }).props.onPress(); }); angles[axis] += 10;
-      assert.equal(path(), expectedPath()); assert.deepEqual(house(), initialHouse); assert.notEqual(path(), initialPath);
-    }
-    const horizon = Array.from({ length: 73 }, (_, i) => sunPoint3({ azimuth: i * 5, elevation: 0 }));
-    assert.equal(renderer!.root.findByProps({ testID: "roof-sun-horizon" }).props.d, sunFramePath3(horizon, camera, frontYaw, angles, true));
-    assert.equal(renderer!.root.findByProps({ testID: "roof-sun-axes" }).props.d, sunFramePath3([{ x: -110, y: 0, z: 0 }, { x: 110, y: 0, z: 0 }], camera, frontYaw, angles) + " " + sunFramePath3([{ x: 0, y: -110, z: 0 }, { x: 0, y: 110, z: 0 }], camera, frontYaw, angles));
-    for (const [label, azimuth] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]] as const) {
-      const point = projectSunFramePoint(sunPoint3({ azimuth, elevation: 0 }, 124), camera, frontYaw, angles), node = renderer!.root.findByProps({ testID: `roof-sun-cardinal-${label}` });
-      assert.ok(Math.abs(node.props.x - point.x) < 1e-7 && Math.abs(node.props.y - 5 - point.y) < 1e-7);
-    }
-    const now = projectSunFramePoint(sunPoint3(day.now!), camera, frontYaw, angles), transform = renderer!.root.findByProps({ testID: "roof-sun-current" }).props.transform.match(/translate\(([^ ]+) ([^)]+)\)/);
-    assert.ok(Math.abs(Number(transform[1]) - now.x) < 1e-7 && Math.abs(Number(transform[2]) - now.y) < 1e-7);
-    const pathPoints = day.paths[0]!, position = Math.min(pathPoints.length - 2, Math.floor(pathPoints.length / 3)), start = projectSunFramePoint(sunPoint3(pathPoints[position]!), camera, frontYaw, angles), next = projectSunFramePoint(sunPoint3(pathPoints[position + 1]!), camera, frontYaw, angles);
-    assert.equal(renderer!.root.findAllByProps({ testID: "roof-sun-direction" })[0]!.props.transform, `translate(${start.x} ${start.y}) rotate(${Math.atan2(next.y - start.y, next.x - start.x) * 180 / Math.PI})`);
-    await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Zoom in" }).props.onPress(); renderer!.root.findByProps({ accessibilityLabel: "Reset view" }).props.onPress(); });
-    assert.equal(path(), expectedPath(), "Reset view preserves all three sun angles"); assert.deepEqual(house(), initialHouse); assert.equal(scene().props.accessibilityLabel, description); assert.equal(JSON.stringify(draft), snapshot);
-    for (const axis of ["z", "y", "x"]) await act(async () => { renderer!.root.findByProps({ testID: `sun-${axis}-minus` }).props.onPress(); });
-    assert.equal(path(), initialPath); assert.deepEqual(house(), initialHouse);
-  } finally { await act(async () => renderer?.unmount()); delete globals.IS_REACT_ACT_ENVIRONMENT; }
-});
-
-test("only editing Y buttons change both fractional bearings; stale, disabled and unmounted controls cannot write settings", async () => {
-  globals.IS_REACT_ACT_ENVIRONMENT = true; let renderer: ReturnType<typeof create> | undefined;
-  try {
-    const RoofSunDiagram = (await uiHarness('export { RoofSunDiagram } from "./src/ui/forms/RoofSunDiagram";', { stubComponents: true })).RoofSunDiagram!;
-    let current = { ...site, roof1Azimuth: 349.5, roof2Azimuth: 169.5, roof1PanelCount: 8, roof2PanelCount: 7 }; const deltas: number[] = [];
+    const at = Date.parse("2026-10-09T10:00:00Z");
+    let current = { ...site, roof1Azimuth: 349.5, roof2Azimuth: 169.5, roof1PanelCount: 8, roof2PanelCount: 7 };
+    const deltas: number[] = [];
     function Host({ editable = true, disabled = false }: { editable?: boolean; disabled?: boolean }) {
       const [draft, setDraft] = React.useState(current); current = draft;
-      return React.createElement(RoofSunDiagram, { site: draft, at: Date.parse("2026-10-09T10:00:00Z"), directionDisabled: disabled, onOrientationChange: editable ? (delta: number) => { deltas.push(delta); setDraft(value => ({ ...value, roof1Azimuth: (value.roof1Azimuth + delta + 360) % 360, roof2Azimuth: (value.roof2Azimuth + delta + 360) % 360 })); } : undefined });
+      return React.createElement(RoofSunDiagram, { site: draft, at, directionDisabled: disabled, onOrientationChange: editable ? (delta: number) => {
+        deltas.push(delta); setDraft(value => ({ ...value, roof1Azimuth: (value.roof1Azimuth + delta + 360) % 360, roof2Azimuth: (value.roof2Azimuth + delta + 360) % 360 }));
+      } : undefined });
     }
     await act(async () => { renderer = create(React.createElement(Host)); });
-    const path = () => renderer!.root.findByProps({ testID: "roof-sun-path" }).props.d;
-    const house = () => renderer!.root.findByProps({ testID: "roof-sun-face-roof-1" }).props.d;
-    const initialHouse = house(), initialSun = path();
-    const press = (id: string) => renderer!.root.findByProps({ testID: id }).props.onPress();
+    const node = (id: string) => renderer!.root.findByProps({ testID: id });
+    const scene = () => node("roof-sun-orbit"), arc = () => node("roof-sun-path").props.d, house = () => node("roof-sun-ridge").props.d;
+    const initialHouse = house(), initialArc = arc();
+    const event = (points: [number, number][]) => ({ nativeEvent: { touches: points.map(([pageX, pageY]) => ({ pageX, pageY })) } });
+    assert.equal(scene().props.onStartShouldSetResponder(event([[0, 0]])), false);
+    assert.equal(scene().props.onStartShouldSetResponder(event([[0, 0], [20, 0]])), true);
+    assert.equal(renderer!.root.findAllByProps({ testID: "sun-y-plus" }).length, 0);
     await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Set house direction" }).props.onPress(); });
-    await act(async () => { press("sun-x-plus"); press("sun-z-minus"); }); assert.deepEqual(deltas, []); assert.equal(house(), initialHouse); assert.notEqual(path(), initialSun);
-    const captured = renderer!.root.findByProps({ testID: "sun-y-plus" }).props.onPress;
-    await act(async () => { captured(); captured(); }); assert.deepEqual(deltas, [10, 10]); assert.equal(current.roof1Azimuth, 9.5); assert.equal(current.roof2Azimuth, 189.5); assert.equal(house(), initialHouse);
-    const at = Date.parse("2026-10-09T10:00:00Z"), day = sunDay(site.latitude, site.longitude, site.timeZoneId, at)!;
-    assert.equal(path(), sunFramePath3(day.paths[0]!.map(p => sunPoint3(p)), fixedGableRoofCamera(current), fixedGableRoofCamera(current).yaw, { x: 10, y: 0, z: -10 }), "Editing Y is not applied a second time as a local sky rotation");
+    assert.equal(scene().props.onStartShouldSetResponder(event([[0, 0]])), true);
+    const captured = node("house-heading-plus").props.onPress;
+    await act(async () => { captured(); captured(); });
+    assert.deepEqual(deltas, [10, 10]); assert.equal(current.roof1Azimuth, 9.5); assert.equal(current.roof2Azimuth, 189.5);
+    assert.notEqual(house(), initialHouse); assert.equal(arc(), initialArc);
+    await act(async () => { scene().props.onResponderGrant(event([[0, 0]])); scene().props.onResponderMove(event([[50, 180]])); });
+    assert.deepEqual(deltas, [10, 10, 30]); assert.equal(arc(), initialArc);
+    await act(async () => { scene().props.onResponderStart(event([[50, 180], [150, 180]])); scene().props.onResponderMove(event([[50, 180], [250, 180]])); });
+    assert.equal(scene().props.accessibilityValue.now, 120);
+    assert.deepEqual(deltas, [10, 10, 30]); assert.equal(arc(), initialArc);
+    await act(async () => {
+      scene().props.onResponderEnd(event([[50, 180]])); scene().props.onResponderMove(event([[50, 180]]));
+      scene().props.onResponderTerminate(); scene().props.onResponderMove(event([[120, 180]]));
+      scene().props.onAccessibilityAction({ nativeEvent: { actionName: "house-left" } });
+    });
+    assert.deepEqual(deltas, [10, 10, 30, -10]); assert.equal(arc(), initialArc);
     await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "Done" }).props.onPress(); });
-    // A captured edit handler must consult the current mode after Done commits.
-    const beforeLocalY = path(); await act(async () => captured()); assert.notEqual(path(), beforeLocalY); assert.deepEqual(deltas, [10, 10], "A control from edit mode follows the current read-only mode after Done");
-    await act(async () => { renderer!.update(React.createElement(Host, { disabled: true })); });
-    const disabledPath = path();
-    for (const axis of ["x", "y", "z"]) for (const sign of ["minus", "plus"]) {
-      const node = renderer!.root.findByProps({ testID: `sun-${axis}-${sign}` }); assert.equal(node.props.disabled, true);
-      await act(async () => node.props.onPress());
-    }
-    await act(async () => captured()); assert.equal(path(), disabledPath); assert.deepEqual(deltas, [10, 10]);
-    await act(async () => { renderer!.update(React.createElement(Host, { editable: false })); });
-    assert.equal(renderer!.root.findAllByProps({ accessibilityLabel: "Set house direction" }).length, 0);
-    const readOnlyPath = path(); await act(async () => captured()); assert.notEqual(path(), readOnlyPath); assert.deepEqual(deltas, [10, 10]);
-    await act(async () => renderer!.unmount()); await act(async () => captured()); assert.deepEqual(deltas, [10, 10]); renderer = undefined;
+    await act(async () => captured());
+    await act(async () => renderer!.update(React.createElement(Host, { disabled: true })));
+    await act(async () => captured());
+    await act(async () => renderer!.update(React.createElement(Host, { editable: false })));
+    assert.equal(renderer!.root.findAllByProps({ testID: "house-heading-plus" }).length, 0);
+    await act(async () => { renderer!.unmount(); captured(); });
+    assert.deepEqual(deltas, [10, 10, 30, -10]); renderer = undefined;
   } finally { await act(async () => renderer?.unmount()); delete globals.IS_REACT_ACT_ENVIRONMENT; }
 });
