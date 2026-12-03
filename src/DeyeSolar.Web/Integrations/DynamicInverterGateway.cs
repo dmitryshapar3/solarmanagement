@@ -96,6 +96,28 @@ public sealed class DynamicInverterGateway(IIntegrationRegistry registry, IInteg
         } while (continuation is not null);
         return results;
     }
+    public async Task<ProviderPvHistory?> ReadPvHistoryAsync(InverterConnectionOptions source,
+        DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        if (!Guid.TryParse(source.DeviceKey, out var id) || end <= start || end - start > TimeSpan.FromDays(1)
+            || end > _clock.GetUtcNow()) throw new ArgumentOutOfRangeException(nameof(start));
+        var binding = await registry.FindBindingAsync(id, ct);
+        if (binding is not { Enabled: true, Kind: "inverter" }) return null;
+        var session = await registry.GetRuntimeSessionAsync(binding.InstanceId, ct);
+        if (session.Package.ProviderId != "deye.cloud" || !Version.TryParse(session.Package.PackageVersion, out var version)
+            || version < new Version(1, 0, 5)) return null;
+        if (session.ConfigurationRevision != source.Revision || session.Generation != source.Generation)
+            throw new InvalidOperationException("The selected inverter changed before history was read.");
+        var result = await InvokeAsync(binding, session, "inverter.history",
+            new { remoteId = binding.RemoteId, start, end, measure = "pv-dc" }, ct);
+        var data = result.Deserialize<ProviderPvHistory>(IntegrationJson.Options);
+        if (data is null || !data.IsComplete || data.RemoteId != binding.RemoteId || data.PvSamples is null
+            || data.PvSamples.Count > 300 || data.PvSamples.Any(s => s.ObservedAt < start || s.ObservedAt >= end || s.PowerWatts < 0)
+            || data.PvSamples.GroupBy(s => s.ObservedAt).Any(g => g.Select(x => x.PowerWatts).Distinct().Skip(1).Any()))
+            throw new InvalidDataException("Invalid or incomplete inverter PV history.");
+        return data;
+    }
+
     private async Task<JsonElement> InvokeAsync(IntegrationDeviceBindingEntity binding, IntegrationSession original,
         string method, object parameters, CancellationToken ct)
     {

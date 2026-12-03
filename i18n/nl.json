@@ -1300,7 +1300,6 @@
   "Missing history.": "Ontbrekende geschiedenis.",
   "Missing price hours": "Ontbrekende prijsuren",
   "Missing price hours today": "Ontbrekende prijsuren vandaag",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "Ontbrekende prijzen worden nooit als nul geteld. Totalen dekken alleen prijsintervallen.",
   "Missing socket state.": "Ontbrekende socketstatus.",
   "Missing telemetry.": "Ontbrekende telemetrie.",
   "Mobile API": "Mobiele API",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "Energiestromen uit zonne-energie, woningen, batterijen en elektriciteitsnetwerken",
   "Some command results could not be loaded. Commands require a successful recovery check.": "Sommige commandoresultaten konden niet worden geladen. Commando's vereisen een succesvolle herstelcontrole.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "Sommige commandoresultaten konden niet worden geladen. Het verzenden van een commando vereist een succesvolle herstelcontrole.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "Voor sommige voltooide uren is nog geen gepubliceerde prijs beschikbaar. Energie blijft zichtbaar; waarde blijft onbeschikbaar.",
-  "Some export hours have no price": "Sommige exporturen hebben geen prijs",
   "Some home data is unavailable. The latest verified readings are retained.": "Sommige huisgegevens zijn niet beschikbaar. De laatst geverifieerde metingen worden bewaard.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "Sommige intervallen hebben geen uitgelijnde metingen. Hun oorzaak wordt alleen getoond als ze worden geregistreerd.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "Sommige omvormergeschiedenis is niet beschikbaar. Totalen omvatten alleen volledige uren met gegevens.",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "Slepen om de weergave te wijzigen · Scrollen om te zoomen",
   "Drag to change view · Pinch to zoom": "Slepen om de weergave te wijzigen · Knijpen om te zoomen",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X en Z passen alleen het schema aan. Y stelt de azimut van het dak in.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Het draaien van de zon verandert alleen het schema. De berekeningen voor zonne-energie blijven hetzelfde."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Het draaien van de zon verandert alleen het schema. De berekeningen voor zonne-energie blijven hetzelfde.",
+  "Hours valued": "Uren met berekende waarde",
+  "Hours with available prices": "Uren met beschikbare prijzen",
+  "Positive export without complete prices is excluded from the value estimate.": "Positieve teruglevering zonder volledige prijsgegevens telt niet mee in de geschatte waarde.",
+  "Some completed hours are missing prices in SmartSolar.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "In SmartSolar ontbreken prijzen voor sommige afgeronde uren. De waarde van positieve teruglevering in die uren kan niet worden berekend."
 }

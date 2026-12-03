@@ -214,14 +214,22 @@ public class DeyeCloudClient : IInverterDataSource, IExportGridHistorySource
 
     public async Task<IReadOnlyList<ExportGridSample>> ReadAsync(string deviceSn, DateTimeOffset start,
         DateTimeOffset end, CancellationToken ct)
+        => (await ReadPowerHistoryAsync(deviceSn, "TotalGridPower", start, end, ct))
+            .Select(sample => new ExportGridSample(sample.ObservedAt, sample.PowerWatts)).ToArray();
+
+    public Task<IReadOnlyList<ProviderPvSample>> ReadPvHistoryAsync(string deviceSn, DateTimeOffset start,
+        DateTimeOffset end, CancellationToken ct) => ReadPowerHistoryAsync(deviceSn, "TotalSolarPower", start, end, ct);
+
+    private async Task<IReadOnlyList<ProviderPvSample>> ReadPowerHistoryAsync(string deviceSn, string measure,
+        DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var opts = _options.CurrentValue;
         if (string.IsNullOrWhiteSpace(deviceSn) || deviceSn.Length > 128 || deviceSn != opts.DeviceSn)
-            throw new ArgumentException("Grid history requires the configured device.", nameof(deviceSn));
+            throw new ArgumentException("Power history requires the configured device.", nameof(deviceSn));
         if (end <= start || end - start > TimeSpan.FromDays(1) || start.ToUnixTimeSeconds() < 946684800
             || end > DateTimeOffset.UtcNow)
-            throw new ArgumentOutOfRangeException(nameof(end), "Grid history requires a completed interval of at most 24 hours.");
+            throw new ArgumentOutOfRangeException(nameof(end), "Power history requires a completed interval of at most 24 hours.");
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
@@ -235,22 +243,22 @@ public class DeyeCloudClient : IInverterDataSource, IExportGridHistorySource
                     deviceSn,
                     startTimestamp = start.ToUnixTimeSeconds(),
                     endTimestamp = end.ToUnixTimeSeconds(),
-                    measurePoints = new[] { "TotalGridPower" }
+                    measurePoints = new[] { measure }
                 })
             };
             // A history fetch can overlap polling; its token belongs to this request, not shared default headers.
             request.Headers.Authorization = new("Bearer", AccessTokenFor(request.RequestUri!.AbsoluteUri));
             using var response = await _httpClient.SendAsync(request, deadline.Token);
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"Deye grid history returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
+                throw new HttpRequestException($"Deye power history returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
             var json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: deadline.Token);
             if (!json.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True)
-                throw new InvalidDataException("Deye grid history request was not successful.");
+                throw new InvalidDataException("Deye power history request was not successful.");
             if (deviceSn != _options.CurrentValue.DeviceSn || !json.TryGetProperty("deviceSn", out var serial)
                 || serial.ValueKind != JsonValueKind.String || serial.GetString() != deviceSn)
-                throw new InvalidDataException("Deye grid history device does not match the selected device.");
+                throw new InvalidDataException("Deye power history device does not match the selected device.");
             if (!json.TryGetProperty("dataList", out var rows) || rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() > 300)
-                throw new InvalidDataException("Deye grid history returned an invalid or unbounded timeline.");
+                throw new InvalidDataException("Deye power history returned an invalid or unbounded timeline.");
 
             var samples = new SortedDictionary<DateTimeOffset, int>();
             foreach (var row in rows.EnumerateArray())
@@ -262,22 +270,23 @@ public class DeyeCloudClient : IInverterDataSource, IExportGridHistorySource
                     continue;
                 foreach (var item in items.EnumerateArray())
                 {
-                    if (!item.TryGetProperty("key", out var key) || key.ValueKind != JsonValueKind.String || key.GetString() != "TotalGridPower"
+                    if (!item.TryGetProperty("key", out var key) || key.ValueKind != JsonValueKind.String || key.GetString() != measure
                         || !item.TryGetProperty("value", out var value) || !item.TryGetProperty("unit", out var unit)
-                        || !TryReadGridWatts(value.ToString(), unit.ToString(), out var watts))
+                        || !TryReadGridWatts(value.ToString(), unit.ToString(), out var watts)
+                        || (measure == "TotalSolarPower" && watts < 0))
                         continue;
                     var timestamp = DateTimeOffset.FromUnixTimeSeconds(seconds);
                     if (timestamp < start || timestamp >= end) continue;
                     if (samples.TryGetValue(timestamp, out var previous) && previous != watts)
-                        throw new InvalidDataException("Deye grid history contains conflicting readings at one measurement time.");
+                        throw new InvalidDataException("Deye power history contains conflicting readings at one measurement time.");
                     samples[timestamp] = watts;
                 }
             }
-            return samples.Select(pair => new ExportGridSample(pair.Key, pair.Value)).ToArray();
+            return samples.Select(pair => new ProviderPvSample(pair.Key, pair.Value)).ToArray();
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new HttpRequestException("Deye grid history request timed out.", ex);
+            throw new HttpRequestException("Deye power history request timed out.", ex);
         }
     }
 

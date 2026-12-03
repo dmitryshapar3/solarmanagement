@@ -66,13 +66,13 @@ public class SolarHistoryStoreTests
     }
 
     [Fact]
-    public void RetentionKeepsMonthAndBoundaryRegardlessOfDeviceOrMeasuredTimestamp()
+    public void RetentionKeepsProvenPvForSixMonthsWithBoundaryMarginAndLimitsUnprovenTelemetryToOneMonth()
     {
         var rows = RetentionSamples();
         var expired = PollingWorker.ExpiredReadings(rows.AsQueryable(), Start).Select(r => r.Id).ToArray();
 
-        Assert.Equal(new[] { 21, 22 }, expired);
-        Assert.Equal(7, rows.Length);
+        Assert.Equal(new[] { 29, 30, 31, 32, 33 }, expired);
+        Assert.Contains(rows, row => row.Id == 34 && row.SolarProduction == 0);
     }
 
     [SqlServerFact]
@@ -170,15 +170,18 @@ public class SolarHistoryStoreTests
         Assert.Equal(before, await ReadStateAsync(factory));
 
         await using (var cleanup = await factory.CreateDbContextAsync())
-            Assert.Equal(2, await PollingWorker.ExpiredReadings(cleanup.Readings, Start).ExecuteDeleteAsync());
+            Assert.Equal(5, await PollingWorker.ExpiredReadings(cleanup.Readings, Start).ExecuteDeleteAsync());
 
         await using var check = await factory.CreateDbContextAsync();
-        Assert.Equal(samples.Length - 2, await check.Readings.CountAsync());
-        Assert.False(await check.Readings.AnyAsync(r => r.Timestamp < Start.AddDays(-31)));
+        Assert.Equal(samples.Length - 5, await check.Readings.CountAsync());
+        Assert.True(await check.Readings.AnyAsync(r => r.SolarObservedAt == SolarCutoff && r.SolarProduction == 2800));
+        Assert.False(await check.Readings.AnyAsync(r => r.SolarObservedAt < SolarCutoff));
+        Assert.True(await check.Readings.AnyAsync(r => r.SolarProduction == 0 && r.Timestamp < Start.AddDays(-31)));
         Assert.True(await check.Readings.AnyAsync(r => r.Timestamp == Start.AddDays(-31)));
         Assert.Equal("preserved", (await check.AppSettings.SingleAsync()).Value);
         Assert.Equal("neighbor-rule", (await check.RuleRunLogs.SingleAsync()).RuleName);
-        var expectedRemaining = before.Where(r => r.Timestamp >= Start.AddDays(-31)).ToArray();
+        var removedFixtureWatts = new[] { 2900, 3001, 3100, 3200, -3300 };
+        var expectedRemaining = before.Where(r => !removedFixtureWatts.Contains(r.Watts)).ToArray();
         Assert.Equal(expectedRemaining, await ReadStateAsync(factory));
         Assert.Equal(actual, await store.ReadAsync("selected", new(Start), new(Start.AddHours(1)), default));
     }
@@ -198,6 +201,8 @@ public class SolarHistoryStoreTests
         Row(11, "selected", Start.AddHours(2), 9000)
     ];
 
+    private static DateTime SolarCutoff => Start.AddDays(-180).AddMinutes(-10);
+
     private static Reading[] RetentionSamples() =>
     [
         Row(21, "selected", Start.AddDays(-1), 1000, Start.AddDays(-31).AddTicks(-1)),
@@ -206,8 +211,22 @@ public class SolarHistoryStoreTests
         Row(24, "neighbor", Start.AddDays(-60), 4000, Start.AddDays(-30)),
         Row(25, "selected", null, 5000, Start.AddDays(-7)),
         Row(26, "neighbor", null, 6000, Start.AddDays(-4)),
-        Row(27, "selected", Start.AddDays(-60), 7000, Start.AddDays(-1))
+        Row(27, "selected", Start.AddDays(-60), 7000, Start.AddDays(-1)),
+        Row(28, "selected", SolarCutoff, 2800, SolarCutoff),
+        Row(29, "selected", SolarCutoff.AddTicks(-1), 2900, SolarCutoff.AddTicks(-1)),
+        Row(30, " ", Start.AddDays(-40), 3001, Start.AddDays(-40)),
+        InvalidPvReading(),
+        Row(32, "selected", null, 3200, Start.AddDays(-32)),
+        Row(33, "selected", Start.AddDays(-40), -3300, Start.AddDays(-40)),
+        Row(34, "neighbor", Start.AddDays(-60), 0, Start.AddDays(-60))
     ];
+
+    private static Reading InvalidPvReading()
+    {
+        var row = Row(31, "selected", Start.AddDays(-40), 3100, Start.AddDays(-40));
+        row.SolarPowerValid = false;
+        return row;
+    }
 
     private static Reading Row(int id, string? device, DateTime? observed, int watts, DateTime? polled = null) => new()
     {

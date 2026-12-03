@@ -6,6 +6,52 @@ namespace DeyeSolar.Infrastructure.Tests;
 
 public class DeyeCloudClientTests
 {
+    [Fact]
+    public async Task PvArchiveRequestsOnlySolarWattsAndPreservesMeasuredZero()
+    {
+        var start = DateTimeOffset.FromUnixTimeSeconds(1700000000);
+        var handler = new QueueHttpMessageHandler(
+            _ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true,"accessToken":"test-token","expiresIn":3600}""")),
+            async request =>
+            {
+                Assert.EndsWith("/device/historyRaw", request.RequestUri!.AbsolutePath);
+                var body = await request.Content!.ReadAsStringAsync();
+                Assert.Contains("TotalSolarPower", body);
+                Assert.DoesNotContain("TotalGridPower", body);
+                return JsonResponse(HttpStatusCode.OK, """
+                {"success":true,"deviceSn":"test-device","dataList":[
+                  {"time":1700000000,"itemList":[{"key":"TotalSolarPower","value":"0","unit":"W"},{"key":"TotalGridPower","value":"-200","unit":"W"}]},
+                  {"time":1700000300,"itemList":[{"key":"TotalSolarPower","value":"3550","unit":"W"}]},
+                  {"time":1700000600,"itemList":[{"key":"TotalSolarPower","value":"-70","unit":"W"}]},
+                  {"time":1700000900,"itemList":[{"key":"TotalSolarPower","value":"5","unit":"kW"}]},
+                  {"time":1700003600,"itemList":[{"key":"TotalSolarPower","value":"50","unit":"W"}]}
+                ]}
+                """);
+            });
+        var client = CreateClient(handler, new CapturingLogger<DeyeCloudClient>());
+        var samples = await client.ReadPvHistoryAsync("test-device", start, start.AddHours(1), default);
+        Assert.Equal([0,3550], samples.Select(x => x.PowerWatts).ToArray());
+        Assert.Equal(start.AddMinutes(5), samples[1].ObservedAt);
+    }
+
+    [Theory]
+    [InlineData("wrong-device", 80)]
+    [InlineData("test-device", 90)]
+    public async Task PvArchiveRejectsWrongDeviceOrConflictingDuplicate(string identity, int duplicate)
+    {
+        var start = DateTimeOffset.FromUnixTimeSeconds(1700000000);
+        var body = System.Text.Json.JsonSerializer.Serialize(new { success = true, deviceSn = identity, dataList = new[]
+        {
+            new { time = 1700000000L, itemList = new[] { new { key = "TotalSolarPower", value = 80, unit = "W" } } },
+            new { time = 1700000000L, itemList = new[] { new { key = "TotalSolarPower", value = duplicate, unit = "W" } } }
+        } });
+        var handler = new QueueHttpMessageHandler(
+            _ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true,"accessToken":"test-token","expiresIn":3600}""")),
+            _ => Task.FromResult(JsonResponse(HttpStatusCode.OK, body)));
+        var client = CreateClient(handler, new CapturingLogger<DeyeCloudClient>());
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.ReadPvHistoryAsync("test-device", start, start.AddHours(1), default));
+    }
+
     [Theory]
     [InlineData("https://deye-test.example/Api%20Zone/V1/device/latest", true)]
     [InlineData("HTTPS://DEYE-TEST.EXAMPLE:443/Api%20Zone/V1/device/historyRaw", true)]

@@ -8,7 +8,7 @@
 @inject Microsoft.Extensions.Options.IOptionsMonitor<SolarManagement.Inverters.Contracts.InverterConnectionOptions> InverterOptions
 @inject Microsoft.Extensions.Options.IOptionsMonitor<DeyeSolar.Domain.Options.SolarEstimateOptions> SolarOptions
 @implements IAsyncDisposable
-<PageTitle>@T["Energy"] · SmartSolar</PageTitle><PageHeader Title="@T["Energy"]" Subtitle="@T["Production against the weather forecast"]"><UiButton Icon="download" Href="@CsvUrl">@T["Download CSV"]</UiButton></PageHeader>
+<PageTitle>@T["Energy"] · SmartSolar</PageTitle><PageHeader Title="@T["Energy"]" Subtitle="@T["Production against the weather forecast"]"><UiButton Icon="download" Href="@CsvUrl">@T["Download CSV"]</UiButton>@if (_period != SolarHistoryPeriod.Today) { <UiButton Icon="download" Href="@(CsvUrl+"&granularity=hour")">@T["Download CSV"] · @T["Hourly"]</UiButton> }</PageHeader>
 <div class="toolbar"><nav class="segments" aria-label="@T["Energy"]"><NavLink href="@_window.Url("/energy")" Match="NavLinkMatch.All">@T["Production"]</NavLink><NavLink href="@_window.Url("/energy/export")">@T["Export"]</NavLink></nav></div>
 <EnergyPeriodFilters Selection="_window" Today="Today" SelectionChanged="ChangeWindow" />
 @if(_error is not null) { <UiState Kind="error" Title="@T["Production could not be loaded"]" Message="@T.Translate(_error)" /> }

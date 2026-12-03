@@ -12,10 +12,12 @@ public interface ISolarHistoryStore
 
 public sealed class SolarHistoryStore(IDbContextFactory<DeyeSolarDbContext> factory) : ISolarHistoryStore
 {
+    internal static readonly TimeSpan MaximumReadWindow = TimeSpan.FromDays(31);
+
     public async Task<IReadOnlyList<SolarActual>> ReadAsync(string deviceSn, DateTimeOffset start,
         DateTimeOffset end, CancellationToken ct)
     {
-        if (end <= start || end - start > TimeSpan.FromDays(31))
+        if (end <= start || end - start > MaximumReadWindow)
             throw new ArgumentOutOfRangeException(nameof(end), "History must cover a positive interval of at most 31 days.");
         if (string.IsNullOrWhiteSpace(deviceSn)) return [];
         await using var db = await factory.CreateDbContextAsync(ct);

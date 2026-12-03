@@ -1300,7 +1300,6 @@
   "Missing history.": "履歴が欠落",
   "Missing price hours": "価格がない時間帯",
   "Missing price hours today": "今日の価格がない時間帯",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "未取得の価格をゼロとして計算することはありません。合計は価格のある時間帯のみ対象です。",
   "Missing socket state.": "ソケット状態が欠落",
   "Missing telemetry.": "テレメトリデータが不足しています。",
   "Mobile API": "モバイルAPI",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "太陽光、家庭、バッテリー、系統のエネルギーの流れ",
   "Some command results could not be loaded. Commands require a successful recovery check.": "一部のコマンド結果を読み込めませんでした。コマンドには正常な復旧チェックが必要です。",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "一部のコマンド結果を読み込めませんでした。コマンドの送信には正常な復旧チェックが必要です。",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "完了した一部の時間帯は価格が未公表です。電力量は表示しますが、金額は利用できません。",
-  "Some export hours have no price": "価格のない売電時間帯があります",
   "Some home data is unavailable. The latest verified readings are retained.": "一部のホームデータは利用できません。最新の検証済み測定値が保持されます。",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "一部の時間帯で時刻の揃った測定値がありません。原因は記録がある場合のみ表示します。",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "インバーターの履歴データの一部が欠落しています。合計値には、データのある完全な時間のみが含まれます。",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "ドラッグで視点を変更 · スクロールで拡大縮小",
   "Drag to change view · Pinch to zoom": "ドラッグで視点を変更 · ピンチで拡大縮小",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X と Z は図のみを調整します。Y は屋根の方位角を設定します。",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "太陽の回転は図のみを変更します。太陽光発電の計算は変わりません。"
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "太陽の回転は図のみを変更します。太陽光発電の計算は変わりません。",
+  "Hours valued": "金額を算出できた時間数",
+  "Hours with available prices": "価格が取得できた時間数",
+  "Positive export without complete prices is excluded from the value estimate.": "必要な価格がそろっていない正味売電量は、金額の見積もりに含まれません。",
+  "Some completed hours are missing prices in SmartSolar.": "SmartSolar では一部の終了済み時間帯の価格が取得されていません。",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar では一部の終了済み時間帯の価格が取得されていないため、その時間帯の正味売電額を算出できません。"
 }

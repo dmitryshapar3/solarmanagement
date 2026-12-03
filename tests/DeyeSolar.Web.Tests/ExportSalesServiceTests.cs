@@ -1,3 +1,7 @@
+using DeyeSolar.Web.Data;
+using DeyeSolar.Web.Tenancy;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using SolarManagement.Inverters.Contracts;
 using DeyeSolar.Infrastructure.Settlement;
 using System.Net;
@@ -110,7 +114,7 @@ public class ExportSalesServiceTests
     public async Task ExplicitPriceRecheckCanRetryImmediatelyAndPreservesPreviouslyStoredIntervals()
     {
         var fixture = new Fixture();
-        fixture.Clock.Now = Start.AddHours(2).AddMinutes(10);
+        fixture.Clock.Now = Start.AddHours(2);
         fixture.Readings.Rows["selected"] = Constant(-1000, 2).ToList();
         fixture.PriceStore.Rows.AddRange(PriceHour(Start, 200m));
         fixture.PriceStore.Rows.AddRange(PriceHour(Start.AddHours(1), 300m).Take(3));
@@ -133,14 +137,17 @@ public class ExportSalesServiceTests
     public async Task ExplicitPriceRecheckIncludesUnpublishedHoursWithMeasuredZeroCredit()
     {
         var fixture = new Fixture();
+        fixture.Clock.Now = Start.AddHours(1);
         fixture.Readings.Rows["selected"] = Constant(1000, 1).ToList();
         var first = await fixture.Service.ReadDetailsAsync(Day, default);
         Assert.Equal(0m, first.EnergyValuePln);
         Assert.Equal(Start, Assert.Single(first.MissingPriceHours!));
-        Assert.Empty(fixture.Prices.Calls);
+        Assert.Single(fixture.Prices.Calls);
+        Assert.Equal(0, first.PriceAvailableHours);
         fixture.Prices.Rows = PriceHour(Start, -200m);
         var checkedPrices = await fixture.Service.RecheckPricesAsync(Day, default);
-        Assert.Single(fixture.Prices.Calls);
+        Assert.Equal(2, fixture.Prices.Calls.Count);
+        Assert.Equal(1, checkedPrices.PriceAvailableHours);
         Assert.Empty(checkedPrices.MissingPriceHours!);
         var hour=Assert.Single(checkedPrices.Hours!);
         Assert.Equal(-0.2m, hour.MarketAveragePricePlnPerKwh);
@@ -159,6 +166,7 @@ public class ExportSalesServiceTests
         fixture.Readings.Rows["selected"].Add(new(Start.AddMinutes(65), 2000));
         fixture.Readings.Rows["neighbor"] = Constant(-99000, 1).ToList();
         fixture.PriceStore.Rows.AddRange(PriceHour(Start, 100m, -200m, 300m, 400m));
+        fixture.PriceStore.Rows.AddRange(PriceHour(Start.AddHours(1), 200m));
 
         var first = await fixture.Service.ReadAsync(Day, default);
 
@@ -251,7 +259,7 @@ public class ExportSalesServiceTests
         Assert.Equal(0m, result.EnergyValuePln);
         Assert.Equal(1, result.ValuedHours);
         Assert.False(result.IsPartial);
-        Assert.Empty(fixture.Prices.Calls);
+        Assert.Single(fixture.Prices.Calls);
         Assert.Empty(fixture.PriceStore.Rows);
     }
 
@@ -274,7 +282,7 @@ public class ExportSalesServiceTests
         Assert.Equal(missingDevice ? "Select an inverter in Settings."
             : "Inverter history is unavailable. Refresh the page to try again.", result.DataError);
         Assert.Empty(fixture.History.Calls);
-        Assert.Empty(fixture.Prices.Calls);
+        Assert.NotEmpty(fixture.Prices.Calls);
         Assert.Empty(fixture.PriceStore.Saves);
     }
 
@@ -292,7 +300,7 @@ public class ExportSalesServiceTests
         Assert.True(result.IsPartial);
         Assert.Null(result.EnergyValuePln);
         Assert.Equal("History was saved but is temporarily unavailable. Refresh the page to try again.", result.DataError);
-        Assert.Empty(fixture.Prices.Calls);
+        Assert.Single(fixture.Prices.Calls);
     }
 
     [Fact]
@@ -302,6 +310,7 @@ public class ExportSalesServiceTests
         fixture.History.Rows = Constant(-1000, 1);
         fixture.Readings.FailWrite = true;
         fixture.PriceStore.Rows.AddRange(PriceHour(Start, 100m));
+        fixture.PriceStore.Rows.AddRange(PriceHour(Start.AddHours(1), 100m));
 
         var failed = await fixture.Service.ReadAsync(Day, default);
 
@@ -510,7 +519,7 @@ public class ExportSalesServiceTests
 
         Assert.Empty(fixture.Readings.Writes);
         Assert.Empty(fixture.PriceStore.Saves);
-        Assert.Empty(fixture.Prices.Calls);
+        Assert.Single(fixture.Prices.Calls);
         Assert.Null(result.ExportKwh);
         Assert.Null(result.EnergyValuePln);
         Assert.Equal("Installation settings changed. Refresh the page.", result.DataError);
@@ -518,7 +527,7 @@ public class ExportSalesServiceTests
     }
 
     [Fact]
-    public async Task DeviceReplacementDuringPriceFetchCannotPersistOrRenderThatResult()
+    public async Task DeviceReplacementDuringPriceFetchCanCacheMarketPriceButCannotRenderOldDeviceResult()
     {
         var fixture = new Fixture();
         fixture.Readings.Rows["selected"] = Constant(-1000, 1).ToList();
@@ -530,7 +539,7 @@ public class ExportSalesServiceTests
 
         var result = await fixture.Service.ReadAsync(Day, default);
 
-        Assert.Empty(fixture.PriceStore.Saves);
+        Assert.Single(fixture.PriceStore.Saves);
         Assert.Null(result.EnergyValuePln);
         Assert.Null(result.ExportKwh);
         Assert.Equal("Installation settings changed. Refresh the page.", result.DataError);
@@ -594,7 +603,7 @@ public class ExportSalesServiceTests
 
     [Theory]
     [InlineData("measurement-gap", "There are gaps in the measurements. Totals include only complete hours with data.")]
-    [InlineData("price-gap", "Prices are not published for every hour. The total value includes only hours with available prices.")]
+    [InlineData("price-gap", "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.")]
     [InlineData("price-storage", "Stored prices are unavailable. The total value includes only hours with known prices.")]
     public async Task MissingDataAndPriceMessagesRemainEnglish(string scenario, string expected)
     {
@@ -761,7 +770,7 @@ public class ExportSalesServiceTests
         Assert.Null(current.EstimatedDepositPln);
         Assert.Equal((0, 0, 0), (result.ExpectedHours, result.ObservedHours, result.ValuedHours));
         Assert.Equal(fixture.Clock.Now, result.UpdatedAt);
-        Assert.Empty(fixture.Prices.Calls);
+        Assert.Single(fixture.Prices.Calls);
     }
 
     [Theory]
@@ -949,6 +958,106 @@ public class ExportSalesServiceTests
         fixture.Clock.Now = fixture.Clock.Now.AddMinutes(2); fixture.Prices.Fail = false; fixture.Prices.Rows = PriceHour(Start, 400m);
         var recovered = await fixture.Service.ReadAsync(Day, default);
         Assert.Equal(0.4m, recovered.EnergyValuePln); Assert.Null(recovered.PriceError);
+    }
+
+    [Fact]
+    public async Task MarketPricesPersistAndExplicitRecheckFinishesWhileGridProviderWaits()
+    {
+        var fixture = new Fixture();
+        fixture.Clock.Now = Start.AddHours(1);
+        fixture.Prices.Rows = PriceHour(Start, 400m);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<IReadOnlyList<ExportGridSample>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.History.Read = (_, _, _, _) => { started.TrySetResult(); return release.Task; };
+        var detail = fixture.Service.ReadDetailsAsync(Day, default);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        try
+        {
+            Assert.False(detail.IsCompleted);
+            Assert.Equal(4, fixture.PriceStore.Rows.Count);
+
+            var checkedPrices = await fixture.Service.RecheckPricesAsync(Day, default).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal((1, 0, 0, 1), (checkedPrices.ExpectedHours, checkedPrices.ObservedHours,
+                checkedPrices.ValuedHours, checkedPrices.PriceAvailableHours));
+            Assert.Empty(checkedPrices.MissingPriceHours!);
+            Assert.Null(checkedPrices.PriceError);
+            Assert.NotNull(checkedPrices.DataError);
+            Assert.Equal(0.4m, Assert.Single(checkedPrices.Hours!).MarketAveragePricePlnPerKwh);
+            Assert.Null(checkedPrices.EnergyValuePln);
+            Assert.Single(fixture.History.Calls);
+            Assert.Single(fixture.Prices.Calls);
+        }
+        finally { release.TrySetResult([]); }
+        await detail.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task PriceWindowsAreBoundedAndUntriedWindowsAdvanceEvenWhenOlderHolesRemain()
+    {
+        var fixture = new Fixture();
+        fixture.Clock.Now = Start.AddDays(60);
+        var request = new ExportSalesRequest(ExportSalesPeriod.Custom, Day.Date, Day.Date, Day.Date.AddDays(57));
+        await fixture.Service.RecheckPricesAsync(request, default);
+        var first = fixture.Prices.Calls.ToArray();
+        Assert.Equal(4, first.Length);
+        Assert.All(first, window => Assert.InRange(window.End - window.Start, TimeSpan.FromHours(1), TimeSpan.FromDays(7)));
+
+        await fixture.Service.RecheckPricesAsync(request, default);
+        var second = fixture.Prices.Calls.Skip(4).ToArray();
+        Assert.Equal(4, second.Length);
+        Assert.Empty(first.Intersect(second));
+        Assert.Empty(fixture.History.Calls);
+    }
+
+    [Fact]
+    public async Task BackgroundSalesRecoveryKeepsIndependentCooldownAndCursorAfterRestart()
+    {
+        var fixture = new Fixture();
+        fixture.Clock.Now = Start.AddDays(10).AddHours(1);
+        fixture.Prices.Read = (_, _, _) => throw new HttpRequestException("Fixture PSE throttled.", null, HttpStatusCode.TooManyRequests);
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        connection.CreateCollation("Latin1_General_100_BIN2", string.CompareOrdinal);
+        var dbFactory = new TenantDbContextFactory(new DbContextOptionsBuilder<DeyeSolarDbContext>().UseSqlite(connection).Options, TestInstallation.Id);
+        await using (var db = dbFactory.CreateDbContext())
+        {
+            await db.Database.EnsureCreatedAsync();
+            await TestInstallation.EnsureAsync(db);
+        }
+
+        ExportSalesRecovery Restart() => new(new ExportSalesService(fixture.Readings, fixture.History,
+            fixture.PriceStore, fixture.Prices, fixture.Options, fixture.Devices, fixture.Clock, NullLogger<ExportSalesService>.Instance),
+            fixture.Options, fixture.Devices, dbFactory, fixture.Clock, NullLogger<ExportSalesRecovery>.Instance);
+        async Task<Dictionary<string, ExportSalesRecovery.State>> States()
+        {
+            await using var db = dbFactory.CreateDbContext();
+            var states = await db.AppSettings.AsNoTracking().Where(r => r.Section == ExportSalesRecovery.Section).ToListAsync();
+            return states.ToDictionary(r => r.Key, r => JsonSerializer.Deserialize<ExportSalesRecovery.State>(r.Value)!);
+        }
+
+        await Restart().RunCycleAsync(default);
+        var initial = await States();
+        Assert.Equal(1, initial["Prices"].Failures);
+        Assert.Equal(0, initial["Grid"].Failures);
+        Assert.Single(fixture.Prices.Calls);
+        Assert.NotEmpty(fixture.History.Calls);
+
+        fixture.Clock.Now = fixture.Clock.Now.AddMinutes(6);
+        await Restart().RunCycleAsync(default);
+        var duringCooldown = await States();
+        Assert.Single(fixture.Prices.Calls);
+        Assert.Equal(initial["Prices"], duringCooldown["Prices"]);
+        Assert.Equal(Day.Date.AddDays(1), duringCooldown["Grid"].NextDate);
+        Assert.Contains(fixture.History.Calls, window => window.Start == Start.AddMinutes(-10));
+
+        fixture.Prices.Read = null;
+        fixture.Clock.Now = fixture.Clock.Now.AddMinutes(5);
+        await Restart().RunCycleAsync(default);
+        var recovered = await States();
+        Assert.Equal(0, recovered["Prices"].Failures);
+        Assert.Equal(Day.Date.AddDays(7), recovered["Prices"].NextDate);
+        Assert.Equal(Day.Date.AddDays(2), recovered["Grid"].NextDate);
+        Assert.True(fixture.Prices.Calls.Count > 1);
     }
 
     private static ExportGridSample[] Constant(int watts, int hours) => Enumerable.Range(0, hours * 12 + 1)

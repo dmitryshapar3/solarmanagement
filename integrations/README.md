@@ -19,7 +19,7 @@ The migration job verifies configured archive digests and publisher signatures b
 
 ```powershell
 dotnet publish integrations/SolarManagement.Providers.DeyeCloud -c Release -o ./artifacts/deye-worker
-dotnet run --project tools/SolarManagement.IntegrationPackager -- ./artifacts/deye-worker ./integrations/manifests/deye.cloud.json /secure/publisher-private-key.pem ./artifacts/deye.cloud-1.0.4.zip
+dotnet run --project tools/SolarManagement.IntegrationPackager -- ./artifacts/deye-worker ./integrations/manifests/deye.cloud.json /secure/publisher-private-key.pem ./artifacts/deye.cloud-1.0.5.zip
 ```
 
 The final line is the exact SHA256 authorized by the installation request. Configure `IntegrationRuntime:PackageDirectory` on durable storage, the publisher PEM public key under `TrustedPublisherPublicKeys:solar-management`, and the operator-approved origins separately. Deye uses its EU/US HTTPS origins; Shelly uses `https://*.shelly.cloud`. The signed manifest cannot grant origins absent from host policy. Add no production credential to package templates.

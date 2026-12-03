@@ -16,6 +16,10 @@ namespace DeyeSolar.Web.Workers;
 internal sealed class RuleRunHistory(IDbContextFactory<DeyeSolarDbContext> _dbFactory, ILogger _logger, TimeProvider _clock) : IRuleRunHistory
 {
     private const int HistoryRetentionDays = 31;
+    private const int SolarRetentionDays = 180;
+    private static readonly TimeSpan ReadingCleanupInterval = TimeSpan.FromHours(1);
+    // One polling cycle at a time calls this tenant-scoped service.
+    private DateTime _nextReadingCleanupAt;
     public async Task RecordAsync(
         InverterData data,
         IReadOnlyList<RuleRunOutcome> outcomes,
@@ -135,8 +139,12 @@ internal sealed class RuleRunHistory(IDbContextFactory<DeyeSolarDbContext> _dbFa
         try
         {
             var now = _clock.GetUtcNow().UtcDateTime;
+            if (now < _nextReadingCleanupAt) return;
             await using var db = await _dbFactory.CreateDbContextAsync(ct);
             await ExpiredReadings(db.Readings, now).ExecuteDeleteAsync(ct);
+            // Retention must not rescan the growing PV history on every live poll.
+            // Set the deadline only on success so a failed cleanup can retry.
+            _nextReadingCleanupAt = now + ReadingCleanupInterval;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -146,8 +154,13 @@ internal sealed class RuleRunHistory(IDbContextFactory<DeyeSolarDbContext> _dbFa
 
     internal static IQueryable<Reading> ExpiredReadings(IQueryable<Reading> readings, DateTime now)
     {
-        // Retain the full monthly chart window plus its leading integration sample.
-        var cutoff = now.AddDays(-HistoryRetentionDays);
-        return readings.Where(r => r.Timestamp < cutoff);
+        var generalCutoff = now.AddDays(-HistoryRetentionDays);
+        // Keep only provenance-valid PV observations beyond the ordinary telemetry
+        // retention. Preserve the leading ten minutes needed to integrate at the boundary.
+        var solarCutoff = now.AddDays(-SolarRetentionDays).AddMinutes(-10);
+        return readings.Where(r => r.Timestamp < generalCutoff
+            && (!r.SolarPowerValid || string.IsNullOrWhiteSpace(r.SolarDeviceSn)
+                || r.SolarObservedAt == null || r.SolarObservedAt < solarCutoff
+                || r.SolarProduction < 0));
     }
 }

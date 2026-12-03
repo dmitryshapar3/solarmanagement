@@ -99,7 +99,10 @@ public sealed class TenantRuntimeFactory(DbContextOptions<DeyeSolarDbContext> da
         services.AddSingleton<IExportReadingStore>(provider => provider.GetRequiredService<ExportReadingStore>());
         services.AddSingleton<IExportPriceStore, ExportPriceStore>();
         services.AddSingleton<IExportPriceSource, ConfiguredExportPriceSource>();
-        services.AddSingleton<IExportSalesService, ExportSalesService>();
+        services.AddSingleton<ExportSalesService>();
+        services.AddSingleton<IExportSalesService>(provider => provider.GetRequiredService<ExportSalesService>());
+        services.AddSingleton<ExportSalesRecovery>();
+        services.AddSingleton<PvHistoryRecovery>();
         services.AddSingleton<ISocketController>(provider => provider.GetRequiredService<DynamicSocketGateway>());
         services.AddSingleton<ISocketInventoryService>(provider => provider.GetRequiredService<DynamicSocketGateway>());
         services.AddSingleton<ISolarRadiationSource>(provider => provider.GetRequiredService<OpenMeteoCurrentSolarClient>());

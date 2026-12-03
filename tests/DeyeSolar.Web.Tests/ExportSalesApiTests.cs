@@ -185,6 +185,10 @@ public class ExportSalesApiTests
             await db.SaveChangesAsync();
         }
         var before = await host.ReadStateAsync();
+        var currentStart = Start.AddDays(1).AddHours(1);
+        // Return only legitimate missing quarters; the unusual cached quarter must remain unchanged.
+        host.Prices.Rows = Enumerable.Range(1, 3).Select(index =>
+            new ExportPriceInterval(currentStart.AddMinutes(index * 15), currentStart.AddMinutes((index + 1) * 15), 411m)).ToArray();
 
         using var response = await host.GetAsync("period=Day&date=2026-09-29&deviceSn=neighbor", AuthorizedIdentity);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -199,8 +203,12 @@ public class ExportSalesApiTests
         Assert.Null(current.EnergyValuePln);
         Assert.NotNull(result.DataError);
         Assert.Equal(1, host.History.Calls);
-        Assert.Equal(0, host.Prices.Calls);
-        AssertStateEqual(before, await host.ReadStateAsync());
+        Assert.Equal(1, host.Prices.Calls);
+        Assert.Equal(1, result.PriceAvailableHours);
+        var after = await host.ReadStateAsync();
+        var expectedPrices = before.Prices.Concat(host.Prices.Rows.Select(row =>
+            new PriceState(row.Start.UtcDateTime, row.PricePlnPerMwh, host.Clock.Current.UtcDateTime))).OrderBy(row => row.Start).ToArray();
+        AssertStateEqual(before with { Prices = expectedPrices }, after);
     }
 
     [SqlServerFact]
@@ -513,9 +521,12 @@ public class ExportSalesApiTests
     {
         private int _calls;
         public int Calls => Volatile.Read(ref _calls);
+        public IReadOnlyList<ExportPriceInterval>? Rows { get; set; }
         public Task<IReadOnlyList<ExportPriceInterval>> ReadAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
         {
             Interlocked.Increment(ref _calls);
+            if (Rows is { } rows)
+                return Task.FromResult<IReadOnlyList<ExportPriceInterval>>(rows.Where(row => row.Start >= start && row.End <= end).ToArray());
             throw new InvalidOperationException("Complete SQL prices must avoid the external price provider.");
         }
     }

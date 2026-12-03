@@ -1300,7 +1300,6 @@
   "Missing history.": "Відсутня історія.",
   "Missing price hours": "Години без ціни",
   "Missing price hours today": "Години без ціни сьогодні",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "Відсутні ціни не вважаються нульовими. Підсумки охоплюють лише інтервали з відомою ціною.",
   "Missing socket state.": "Відсутній стан сокета.",
   "Missing telemetry.": "Відсутня телеметрія.",
   "Mobile API": "Мобільний API",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "Потоки сонячної енергії, енергії вдома, акумулятора та мережі",
   "Some command results could not be loaded. Commands require a successful recovery check.": "Не вдалося завантажити деякі результати виконання команд. Для виконання команд потрібна успішна перевірка відновлення.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "Не вдалося завантажити деякі результати виконання команд. Для надсилання команди потрібна успішна перевірка відновлення.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "Деякі завершені години ще не мають опублікованої ціни. Енергія залишається видимою; значення залишається недоступним.",
-  "Some export hours have no price": "Деякі години експорту не мають ціни",
   "Some home data is unavailable. The latest verified readings are retained.": "Деякі домашні дані недоступні. Останні перевірені показники зберігаються.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "Деякі інтервали не мають узгоджених за часом показників. Причина показується лише тоді, коли її зафіксовано.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "Деяка історія інвертора недоступна. Загальні дані включають лише повні години з даними.",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "Перетягуйте для зміни ракурсу · Прокручуйте для масштабу",
   "Drag to change view · Pinch to zoom": "Свайп змінює ракурс · Щипок змінює масштаб",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X і Z змінюють лише схему. Y задає азимут даху.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Обертання сонця змінює лише схему. Розрахунки сонячної енергії залишаються незмінними."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Обертання сонця змінює лише схему. Розрахунки сонячної енергії залишаються незмінними.",
+  "Hours valued": "Години з розрахованою вартістю",
+  "Hours with available prices": "Години з доступними цінами",
+  "Positive export without complete prices is excluded from the value estimate.": "Додатний експорт без повного набору цін не враховується в оцінці вартості.",
+  "Some completed hours are missing prices in SmartSolar.": "Для деяких завершених годин у SmartSolar немає цін.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Для деяких завершених годин у SmartSolar немає цін. Вартість додатного експорту за ці години розрахувати неможливо."
 }

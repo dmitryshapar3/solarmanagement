@@ -1300,7 +1300,6 @@
   "Missing history.": "Histórico ausente.",
   "Missing price hours": "Horário com preço ausente",
   "Missing price hours today": "Horário com preço ausente hoje",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "Preços ausentes nunca são contabilizados como zero. Os totais cobrem apenas os intervalos com preço.",
   "Missing socket state.": "Estado do socket ausente.",
   "Missing telemetry.": "Telemetria ausente.",
   "Mobile API": "API Móvel",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "Fluxos de energia solar, residencial, de bateria e da rede",
   "Some command results could not be loaded. Commands require a successful recovery check.": "Alguns resultados de comandos não puderam ser carregados. Os comandos exigem uma verificação de recuperação bem-sucedida.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "Alguns resultados de comandos não puderam ser carregados. O envio de um comando requer uma verificação de recuperação bem-sucedida.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "Algumas horas concluídas ainda não têm preço publicado. A energia permanece visível; O valor permanece indisponível.",
-  "Some export hours have no price": "Algumas horas de exportação não têm preço",
   "Some home data is unavailable. The latest verified readings are retained.": "Alguns dados da residência estão indisponíveis. As leituras verificadas mais recentes são mantidas.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "Alguns intervalos não têm leituras alinhadas. A causa é mostrada somente quando registrada.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "Alguns históricos do inversor estão indisponíveis. Os totais incluem apenas as horas completas com dados.",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "Arraste para mudar a vista · Desloque para ampliar",
   "Drag to change view · Pinch to zoom": "Arraste para mudar a vista · Faça pinça para ampliar",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X e Z ajustam apenas o esquema. Y define o azimute do telhado.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "A rotação do sol muda apenas o esquema. Os cálculos de energia solar mantêm-se iguais."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "A rotação do sol muda apenas o esquema. Os cálculos de energia solar mantêm-se iguais.",
+  "Hours valued": "Horas com valor calculado",
+  "Hours with available prices": "Horas com preços disponíveis",
+  "Positive export without complete prices is excluded from the value estimate.": "A exportação positiva sem todos os preços fica excluída da estimativa de valor.",
+  "Some completed hours are missing prices in SmartSolar.": "Faltam preços na SmartSolar para algumas horas concluídas.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Faltam preços na SmartSolar para algumas horas concluídas. Não é possível calcular o valor da exportação positiva nessas horas."
 }

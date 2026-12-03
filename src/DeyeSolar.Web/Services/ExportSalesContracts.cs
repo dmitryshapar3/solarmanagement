@@ -20,6 +20,8 @@ public sealed record ExportSalesResult(ExportSalesRequest Request, DateOnly Toda
     ExportSaleProgress? CurrentHour = null, DateTimeOffset? UpdatedAt = null)
 {
     public string PriceSource { get; init; } = "pse";
+    /// <summary>Completed eligible hours with all four source prices, independent of measurements.</summary>
+    public int PriceAvailableHours { get; init; }
     public bool IsPartial => ObservedHours < ExpectedHours || ValuedHours < ObservedHours;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ExportSaleHour>? Hours { get; init; }

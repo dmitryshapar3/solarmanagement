@@ -68,6 +68,13 @@ internal sealed class DeyeProvider : IIntegrationWorkerProvider
                 throw new ArgumentException("This bounded history source does not use continuation tokens.");
             var start = parameters.GetProperty("start").GetDateTimeOffset();
             var end = parameters.GetProperty("end").GetDateTimeOffset();
+            if (parameters.TryGetProperty("measure", out var measure))
+            {
+                if (measure.ValueKind != JsonValueKind.String || measure.GetString() != "pv-dc")
+                    throw new ArgumentException("Unknown inverter history measure.");
+                return IntegrationJson.Element(new ProviderPvHistory(remoteId,
+                    await _client.ReadPvHistoryAsync(remoteId, start, end, ct), true));
+            }
             var samples = await _client.ReadAsync(remoteId, start, end, ct);
             return IntegrationJson.Element(new ProviderGridHistory(remoteId,
                 samples.Select(sample => new ProviderGridSample(sample.Timestamp, sample.GridPowerWatts)).ToArray(), null, true));

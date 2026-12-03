@@ -35,6 +35,7 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
     IOptionsMonitor<SolarEstimateOptions> options, IOptionsMonitor<InverterConnectionOptions> inverter,
     TimeProvider clock, ILogger<SolarProductionService> logger)
 {
+    private static readonly TimeSpan IntegrationMargin = TimeSpan.FromMinutes(10);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, (DateTimeOffset Expires, SolarDayForecast Value)> _forecastCache = new();
 
@@ -78,12 +79,15 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
         if (string.IsNullOrWhiteSpace(device) || !config.SolarPowerIsPvDcConfirmed || config.ConfirmedInverterKey != device)
             actualError = "Confirm the selected inverter's PV power type before comparing readings.";
         else if (actualEnd > start)
-            try { samples = (await store.ReadAsync(device, start.AddMinutes(-10), actualEnd.AddTicks(1), ct)).Where(p => p.Timestamp <= now).ToArray(); }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning("Production observations unavailable ({ErrorType}).", ex.GetType().Name);
-                actualError = "Inverter history is unavailable.";
-            }
+        {
+            // A real observation on either side can complete a boundary segment. Never
+            // use measurements timestamped after the clock captured at request entry.
+            var lastUseful = actualEnd + IntegrationMargin;
+            var measurements = await ReadMeasurementsAsync(device, start - IntegrationMargin,
+                (lastUseful < now ? lastUseful : now).AddTicks(1), ct);
+            samples = measurements.Samples;
+            if (measurements.Incomplete) actualError = "Inverter history is unavailable.";
+        }
         if (device != inverter.CurrentValue.DeviceKey || key != SolarEstimateService.ConfigurationKey(options.CurrentValue))
             throw new InvalidOperationException("Installation settings changed. Reload the chart.");
         // Bucket measured readings once so a long custom window does not rescan its entire
@@ -94,8 +98,8 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
         {
             if (through <= from) return [];
             var relevant = new List<SolarActual>();
-            var first = from.AddMinutes(-10).UtcTicks / TimeSpan.TicksPerHour;
-            var last = through.AddMinutes(10).UtcTicks / TimeSpan.TicksPerHour;
+            var first = (from - IntegrationMargin).UtcTicks / TimeSpan.TicksPerHour;
+            var last = (through + IntegrationMargin).UtcTicks / TimeSpan.TicksPerHour;
             for (var hour = first; hour <= last; hour++)
                 if (sampleHours.TryGetValue(hour, out var rows)) relevant.AddRange(rows);
             return relevant;
@@ -165,6 +169,37 @@ public sealed class SolarProductionService(ISolarDayForecastSource forecasts, IS
             AvailableExpectedEnergyKwh = availableDays.Length == 0 ? null : availableDays.Sum(d => d.ExpectedEnergyKwh!.Value),
             BestForecastHour = availableHours.OrderByDescending(h => h.ExpectedKw).FirstOrDefault()
         };
+    }
+
+    private async Task<(IReadOnlyList<SolarActual> Samples, bool Incomplete)> ReadMeasurementsAsync(
+        string device, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        // Chunk in UTC rather than local days: a fall-back month or interpolation margin
+        // can exceed the store limit even when the displayed dates span 31 days exactly.
+        start = start.ToUniversalTime();
+        end = end.ToUniversalTime();
+        var result = new List<SolarActual>();
+        var incomplete = false;
+        while (start < end)
+        {
+            ct.ThrowIfCancellationRequested();
+            var through = end - start <= SolarHistoryStore.MaximumReadWindow
+                ? end : start + SolarHistoryStore.MaximumReadWindow;
+            try
+            {
+                var chunk = await store.ReadAsync(device, start, through, ct);
+                // Half-open ranges own each timestamp exactly once; an endpoint sample
+                // remains available to both neighboring integration segments.
+                result.AddRange(chunk.Where(sample => sample.Timestamp >= start && sample.Timestamp < through));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning("Production observations unavailable ({ErrorType}).", ex.GetType().Name);
+                incomplete = true;
+            }
+            start = through;
+        }
+        return (result, incomplete);
     }
 
     internal static (DateOnly First, DateOnly Last) Dates(ProductionRequest request, DateOnly today)

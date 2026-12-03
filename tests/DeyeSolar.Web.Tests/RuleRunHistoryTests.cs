@@ -58,6 +58,37 @@ public sealed class RuleRunHistoryTests
     }
 
     [SqlServerFact]
+    public async Task SuccessfulCleanupWaitsForItsNextIntervalWithoutDiscardingThePvHistory()
+    {
+        await using var database = await SqlServerTestDatabase.CreateAsync("SolarCleanupCadence",
+            SqlTestSchema.Model, seed: TestInstallation.EnsureAsync);
+        var clock = new Clock();
+        var history = new RuleRunHistory(database.Factory, NullLogger.Instance, clock);
+
+        await using var seed = database.Factory.CreateDbContext();
+        var measuredAt = Now.AddDays(-60).UtcDateTime;
+        var expiresSoon = Now.AddDays(-31).AddMinutes(1).UtcDateTime;
+        seed.Readings.AddRange(
+            new Reading
+            {
+                Timestamp = measuredAt, SolarObservedAt = measuredAt, SolarDeviceSn = "selected",
+                SolarPowerValid = true, SolarProduction = 2000
+            },
+            new Reading { Timestamp = expiresSoon });
+        await seed.SaveChangesAsync();
+
+        await history.CleanupAsync(default);
+        clock.Current = Now.AddMinutes(2);
+        await history.CleanupAsync(default);
+        Assert.Equal(2, await seed.Readings.CountAsync());
+        clock.Current = Now.AddHours(1);
+        await history.CleanupAsync(default);
+        var retained = await seed.Readings.AsNoTracking().SingleAsync();
+        Assert.Equal(measuredAt, retained.SolarObservedAt);
+        Assert.Equal(2000, retained.SolarProduction);
+    }
+
+    [SqlServerFact]
     public async Task SolarAverageRequiresBothMetricQualitiesAndPreservesMeasuredZero()
     {
         await using var database = await SqlServerTestDatabase.CreateAsync("SolarRuleAverage", seed: TestInstallation.EnsureAsync);
@@ -151,6 +182,7 @@ public sealed class RuleRunHistoryTests
     private sealed class Clock : TimeProvider
     {
         public int Calls { get; private set; }
-        public override DateTimeOffset GetUtcNow() { Calls++; return Now; }
+        public DateTimeOffset Current { get; set; } = Now;
+        public override DateTimeOffset GetUtcNow() { Calls++; return Current; }
     }
 }

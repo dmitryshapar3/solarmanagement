@@ -244,6 +244,7 @@ export type ExportSaleBucket = {
 
 export type ExportSalesResult = {
   priceSource?: "pse" | "manual" | "feed";
+  priceAvailableHours?: number;
   request: { period: 0 | 1 | 2 | 3 | 4 | 5; date: string; from: string | null; through: string | null };
   today: string;
   contractStartDate: string;

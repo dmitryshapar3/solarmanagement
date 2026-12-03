@@ -42,6 +42,122 @@ public sealed class SolarProductionServiceTests
         public Monitor<InverterConnectionOptions> Source=new(new(){DeviceKey="primary"});
         public SolarProductionService Service(TimeProvider? clock=null)=>new(Weather,Actual,Config,Source,clock??new Clock(),NullLogger<SolarProductionService>.Instance);
     }
+    private sealed class BoundedStore(IReadOnlyList<SolarActual> samples) : ISolarHistoryStore
+    {
+        public List<(DateTimeOffset Start, DateTimeOffset End)> Windows { get; } = [];
+        public int? FailWindow { get; init; }
+        public Task<IReadOnlyList<SolarActual>> ReadAsync(string device, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            Assert.Equal("primary", device);
+            Assert.Equal(TimeSpan.Zero, start.Offset);
+            Assert.Equal(TimeSpan.Zero, end.Offset);
+            Assert.InRange(end - start, TimeSpan.FromTicks(1), TimeSpan.FromDays(31));
+            Windows.Add((start, end));
+            if (Windows.Count == FailWindow) throw new InvalidOperationException("Synthetic unavailable history window.");
+            var rows = samples.Where(sample => sample.Timestamp >= start && sample.Timestamp < end).ToList();
+            // Report a bogus value at the right boundary. It is not in this read's
+            // half-open span and must not fill gaps or replace the next actual value.
+            rows.Add(new SolarActual(end, 999, Basis.PvDc));
+            return Task.FromResult<IReadOnlyList<SolarActual>>(rows);
+        }
+    }
+
+    private static Clock HistoryClock() => new() { Current = new(2026, 12, 3, 18, 30, 0, TimeSpan.Zero) };
+    private static DateTimeOffset WarsawMidnight(DateOnly date) => new(
+        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue), TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw")));
+    private static (DateTimeOffset Start, DateTimeOffset End) Range(DateOnly first, DateOnly last)
+        => (WarsawMidnight(first), WarsawMidnight(last.AddDays(1)));
+    private static IReadOnlyList<SolarActual> Readings(DateTimeOffset start, DateTimeOffset end, DateTimeOffset? gap = null,
+        int phase = 0)
+    {
+        var measurements = new List<SolarActual>();
+        for (var at = start.AddMinutes(-5 + phase); at <= end.AddMinutes(5); at = at.AddMinutes(5))
+            if (!gap.HasValue || at <= gap.Value || at >= gap.Value.AddHours(1))
+                measurements.Add(new(at, 2, Basis.PvDc));
+        return measurements;
+    }
+    private static SolarProductionService HistoricalService(BoundedStore store)
+    {
+        var clock = HistoryClock();
+        return new(new Forecast { RetrievedAt = clock.Current }, store,
+            new Monitor<SolarEstimateOptions>(new()
+            {
+                TimeZoneId = "Europe/Warsaw", DeyeSolarPowerIsPvDcConfirmed = true, DeyeConfirmedDeviceSn = "primary"
+            }), new Monitor<InverterConnectionOptions>(new() { DeviceKey = "primary" }),
+            clock, NullLogger<SolarProductionService>.Instance);
+    }
+
+    [Fact]
+    public async Task SixtyOneLocalDaysAcrossWarsawFallbackUseBoundedUtcChunksWithoutInventingMissingActual()
+    {
+        var first = new DateOnly(2026, 10, 3);
+        var last = new DateOnly(2026, 12, 2);
+        var (start, end) = Range(first, last);
+        var missingHour = start.AddDays(43).AddHours(12);
+        var store = new BoundedStore(Readings(start, end, missingHour));
+        var result = await HistoricalService(store).ReadAsync(new ProductionRequest(SolarHistoryPeriod.Custom, From: first, Through: last));
+
+        Assert.Equal(61, result.Days.Count);
+        Assert.Equal(1465, result.Hours.Count);
+        Assert.Equal(1465, result.Hours.Select(row => row.Timestamp).Distinct().Count());
+        Assert.Equal(2, store.Windows.Count);
+        Assert.Equal(start.AddMinutes(-10), store.Windows[0].Start);
+        Assert.Equal(store.Windows[0].End, store.Windows[1].Start);
+        Assert.Equal(end.AddMinutes(10).AddTicks(1), store.Windows[1].End);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(result.TimeZoneId);
+        var repeated = result.Hours.Select(row => TimeZoneInfo.ConvertTime(row.Timestamp, zone))
+            .Where(local => local.Date == new DateTime(2026, 10, 25) && local.Hour == 2).ToArray();
+        Assert.Equal(new[] { TimeSpan.FromHours(2), TimeSpan.FromHours(1) }, repeated.Select(local => local.Offset));
+
+        Assert.Null(result.ActualError);
+        var gap = Assert.Single(result.Hours.Where(row => row.Timestamp == missingHour));
+        Assert.Null(gap.ActualKw);
+        Assert.Null(gap.ObservedEnergyKwh);
+        Assert.Equal(0, gap.CoveredSeconds);
+        Assert.NotNull(gap.ExpectedKw);
+        Assert.All(result.Hours.Where(row => row.Timestamp != missingHour),
+            row => { Assert.Equal(2, row.ActualKw!.Value, 10); Assert.Equal(3600, row.CoveredSeconds); });
+        Assert.Equal((1465 - 1) * 2, result.ObservedEnergyKwh!.Value, 8);
+    }
+
+    [Fact]
+    public async Task ExactlyThirtyOneUtcDaysStillSplitForLeadingAndTrailingIntegrationSamples()
+    {
+        var first = new DateOnly(2026, 5, 1);
+        var last = new DateOnly(2026, 5, 31);
+        var (start, end) = Range(first, last);
+        var store = new BoundedStore(Readings(start, end, phase: 2));
+        var result = await HistoricalService(store).ReadAsync(new ProductionRequest(SolarHistoryPeriod.CalendarMonth, first));
+
+        Assert.Equal(31 * 24, result.Hours.Count);
+        Assert.Equal(2, store.Windows.Count);
+        Assert.Equal(TimeSpan.FromDays(31), store.Windows[0].End - store.Windows[0].Start);
+        Assert.Equal(TimeSpan.FromMinutes(20).Add(TimeSpan.FromTicks(1)), store.Windows[1].End - store.Windows[1].Start);
+        Assert.All(result.Hours, row => { Assert.Equal(2, row.ActualKw!.Value, 10); Assert.Equal(3600, row.CoveredSeconds); });
+        Assert.Equal(31 * 24 * 2, result.ObservedEnergyKwh!.Value, 8);
+        Assert.False(result.Partial);
+    }
+
+    [Fact]
+    public async Task FailedActualChunkKeepsRecoveredChunksAndIndependentWeatherWithoutInventingZeros()
+    {
+        var first = new DateOnly(2026, 10, 3);
+        var last = new DateOnly(2026, 12, 2);
+        var (start, end) = Range(first, last);
+        var store = new BoundedStore(Readings(start, end)) { FailWindow = 1 };
+        var result = await HistoricalService(store).ReadAsync(new ProductionRequest(SolarHistoryPeriod.Custom, From: first, Through: last));
+
+        Assert.Equal(2, store.Windows.Count);
+        Assert.NotNull(result.ActualError);
+        Assert.Null(result.WeatherError);
+        Assert.True(result.Partial);
+        Assert.Null(result.Hours[0].ObservedEnergyKwh);
+        Assert.NotNull(result.Hours[0].ExpectedKw);
+        Assert.Equal(2, result.Hours[^1].ActualKw!.Value, 10);
+        Assert.Equal(3600, result.Hours[^1].CoveredSeconds);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

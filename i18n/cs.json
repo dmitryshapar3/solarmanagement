@@ -1300,7 +1300,6 @@
   "Missing history.": "Chybí historie.",
   "Missing price hours": "Chybějící ceny v hodinách",
   "Missing price hours today": "Chybějící ceny v dnešních hodinách",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "Chybějící ceny se nikdy nepočítají jako nula. Celky pokrývají pouze cenové intervaly.",
   "Missing socket state.": "Chybí stav socketu.",
   "Missing telemetry.": "Chybí telemetrie.",
   "Mobile API": "Mobilní API",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "Toky solární energie, energie z domácnosti, baterie a sítě",
   "Some command results could not be loaded. Commands require a successful recovery check.": "Výsledky některých příkazů se nepodařilo načíst. Příkazy vyžadují úspěšnou kontrolu obnovení.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "Některé výsledky příkazů se nepodařilo načíst. Odeslání příkazu vyžaduje úspěšnou kontrolu obnovy.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "Některé dokončené hodiny zatím nemají zveřejněnou cenu. Energie zůstává viditelná; hodnota zůstává nedostupná.",
-  "Some export hours have no price": "Některé exportované hodiny nemají žádnou cenu",
   "Some home data is unavailable. The latest verified readings are retained.": "Některá data o domácnosti nejsou k dispozici. Nejnovější ověřené hodnoty jsou zachovány.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "Některé intervaly nemají žádné zarovnané hodnoty. Jejich příčina se zobrazí až po zaznamenání.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "Některá historie střídače není k dispozici. Celky zahrnují pouze kompletní hodiny s daty.",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "Tažením změníte pohled · Posouváním přiblížíte",
   "Drag to change view · Pinch to zoom": "Tažením změníte pohled · Stažením prstů přiblížíte",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X a Z upravují pouze schéma. Y nastavuje azimut střechy.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Otáčení slunce mění pouze schéma. Výpočty solární energie zůstávají stejné."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Otáčení slunce mění pouze schéma. Výpočty solární energie zůstávají stejné.",
+  "Hours valued": "Hodiny s vypočtenou hodnotou",
+  "Hours with available prices": "Hodiny s dostupnými cenami",
+  "Positive export without complete prices is excluded from the value estimate.": "Kladná dodávka do sítě bez všech cen se do odhadu hodnoty nezapočítává.",
+  "Some completed hours are missing prices in SmartSolar.": "V aplikaci SmartSolar chybějí ceny za některé dokončené hodiny.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "V aplikaci SmartSolar chybějí ceny za některé dokončené hodiny. Hodnotu kladné dodávky do sítě za tyto hodiny nelze vypočítat."
 }

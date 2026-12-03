@@ -70,6 +70,7 @@ public static class TenantRequestServices
         AddOptions<SolarEstimateOptions>(services);
         AddOptions<SolarSalesOptions>(services);
         services.AddHostedService<TenantRuntimeWorker>();
+        services.AddHostedService<TenantHistoryRecoveryWorker>();
         return services;
     }
 

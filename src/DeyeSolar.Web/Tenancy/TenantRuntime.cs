@@ -24,10 +24,12 @@ public sealed class TenantRuntime : IAsyncDisposable
     private readonly TimeProvider _clock;
     private readonly ILogger<TenantRuntime> _logger;
     private readonly SemaphoreSlim _cycleGate = new(1, 1);
+    private readonly SemaphoreSlim _historyGate = new(1, 1);
     private readonly object _sync = new();
     private readonly IDisposable _configurationSubscription;
     private readonly IntegrationChangeNotifier _integrationChanges;
     private CancellationTokenSource? _cycleCancellation;
+    private CancellationTokenSource? _historyCancellation;
     private Task? _disposeTask;
     private string _siteKey;
     private int _solarReset;
@@ -68,6 +70,7 @@ public sealed class TenantRuntime : IAsyncDisposable
         Resolve<InverterSelectionMonitor>().Invalidate();
         Resolve<DynamicSocketGateway>().Invalidate();
         Cancel(operation);
+        Cancel(_historyCancellation);
         Notify(() => Resolve<InverterDataSnapshot>().Clear());
         Notify(() => Resolve<DeviceStatusSnapshot>().Clear());
         _ = ResetEstimateAsync();
@@ -110,6 +113,7 @@ public sealed class TenantRuntime : IAsyncDisposable
         _provider.GetRequiredService<IOptionsMonitorCache<SolarEstimateOptions>>().Clear();
         _provider.GetRequiredService<IOptionsMonitorCache<SolarSalesOptions>>().Clear();
         Cancel(operation);
+        Cancel(_historyCancellation);
         // The serialized cycle applies Reset after any canceled update has left the estimate service.
         _ = ResetEstimateAsync();
     }
@@ -187,6 +191,34 @@ public sealed class TenantRuntime : IAsyncDisposable
         }
     }
 
+    internal async Task RunHistoryRecoveryAsync(CancellationToken ct)
+    {
+        if (!await _historyGate.WaitAsync(0, ct).ConfigureAwait(false)) return;
+        CancellationTokenSource operation;
+        lock (_sync)
+        {
+            if (_disposeTask is not null) { _historyGate.Release(); return; }
+            operation = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.ApplicationStopping);
+            _historyCancellation = operation;
+        }
+        try
+        {
+            if (_provider.GetService<IBillingAccessReader>() is { } billing
+                && !await billing.InstallationHasAccessAsync(InstallationId, operation.Token).ConfigureAwait(false)) return;
+            await Resolve<InverterSelectionMonitor>().RefreshAsync(operation.Token).ConfigureAwait(false);
+            await Task.WhenAll(
+                RunSafelyAsync(() => Resolve<PvHistoryRecovery>().RunCycleAsync(operation.Token), "PV archive recovery", operation.Token),
+                RunSafelyAsync(() => Resolve<ExportSalesRecovery>().RunCycleAsync(operation.Token), "Sales archive recovery", operation.Token)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
+        finally
+        {
+            lock (_sync) if (ReferenceEquals(_historyCancellation, operation)) _historyCancellation = null;
+            operation.Dispose();
+            _historyGate.Release();
+        }
+    }
+
     private async Task RunSafelyAsync(Func<Task> work, string name, CancellationToken ct)
     {
         try { await work().ConfigureAwait(false); }
@@ -214,6 +246,8 @@ public sealed class TenantRuntime : IAsyncDisposable
         _integrationChanges.Changed -= IntegrationChanged;
         _lifetime.StopApplication();
         Cancel(_cycleCancellation);
+        Cancel(_historyCancellation);
+        await _historyGate.WaitAsync().ConfigureAwait(false);
         await _cycleGate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -223,6 +257,6 @@ public sealed class TenantRuntime : IAsyncDisposable
             (_configuration as IDisposable)?.Dispose();
             _lifetime.Dispose();
         }
-        finally { _cycleGate.Release(); }
+        finally { _cycleGate.Release(); _historyGate.Release(); }
     }
 }

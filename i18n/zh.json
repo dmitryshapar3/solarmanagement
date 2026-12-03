@@ -1300,7 +1300,6 @@
   "Missing history.": "历史记录缺失。",
   "Missing price hours": "缺少电价的小时数",
   "Missing price hours today": "今日缺少电价的小时数",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "缺失电价绝不会算作零。合计仅涵盖已获得电价的时段。",
   "Missing socket state.": "套接字状态缺失。",
   "Missing telemetry.": "遥测数据缺失。",
   "Mobile API": "移动 API",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "太阳能、家庭、电池和电网的能量流",
   "Some command results could not be loaded. Commands require a successful recovery check.": "部分命令结果无法加载。命令需要成功恢复检查。",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "部分命令结果无法加载。发送命令需要成功恢复检查。",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "部分已完成小时的电价尚未公布。电量仍会显示，价值则不可用。",
-  "Some export hours have no price": "部分送电小时没有电价",
   "Some home data is unavailable. The latest verified readings are retained.": "部分首页数据不可用。保留最近经过验证的读数。",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "部分时段没有时间对齐的读数。只有已记录原因时才会显示。",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "部分逆变器历史记录不可用。总计仅包含完整且有数据的小时数。",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "拖动可改变视角 · 滚动可缩放",
   "Drag to change view · Pinch to zoom": "拖动可改变视角 · 双指捏合可缩放",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X 和 Z 仅调整示意图。Y 设置屋顶方位角。",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "旋转太阳仅改变示意图。太阳能计算保持不变。"
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "旋转太阳仅改变示意图。太阳能计算保持不变。",
+  "Hours valued": "已计算金额的小时数",
+  "Hours with available prices": "有价格的小时数",
+  "Positive export without complete prices is excluded from the value estimate.": "缺少完整价格的正值上网电量不计入金额估算。",
+  "Some completed hours are missing prices in SmartSolar.": "SmartSolar 中部分已结束小时缺少价格。",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar 中部分已结束小时缺少价格，无法计算这些小时正值上网电量的金额。"
 }

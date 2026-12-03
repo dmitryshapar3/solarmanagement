@@ -28,9 +28,12 @@ public static class RedesignEndpoints
         {
             var request = ParseProductionRequest(context);
             var data = await service.ReadAsync(request, ct);
+            var explicitHourly = context.Request.Query["granularity"] == "hour";
+            var hourly = request.Period == SolarHistoryPeriod.Today || explicitHourly;
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(data.TimeZoneId);
             return new CsvDownload("production.csv", async (writer, token) =>
             {
-                if (request.Period != SolarHistoryPeriod.Today)
+                if (!hourly)
                 {
                     await CsvDownload.Row(writer, "date", "observed_energy_kwh", "covered_seconds", "expected_seconds", "expected_energy_kwh", "lower_energy_kwh", "upper_energy_kwh", "partial");
                     foreach (var row in data.Days)
@@ -41,12 +44,19 @@ public static class RedesignEndpoints
                     }
                     return;
                 }
-                await CsvDownload.Row(writer, "timestamp", "actual_kw", "observed_energy_kwh", "covered_seconds", "expected_seconds", "expected_kw", "lower_kw", "upper_kw", "partial");
+                if (explicitHourly)
+                    await CsvDownload.Row(writer, "timestamp", "local_timestamp", "actual_kw", "observed_energy_kwh", "covered_seconds", "expected_seconds", "expected_kw", "lower_kw", "upper_kw", "partial");
+                else
+                    await CsvDownload.Row(writer, "timestamp", "actual_kw", "observed_energy_kwh", "covered_seconds", "expected_seconds", "expected_kw", "lower_kw", "upper_kw", "partial");
                 foreach (var row in data.Hours)
                 {
                     token.ThrowIfCancellationRequested();
-                    await CsvDownload.Row(writer, row.Timestamp, row.ActualKw, row.ObservedEnergyKwh, row.CoveredSeconds,
-                        row.ExpectedSeconds, row.ExpectedKw, row.LowerKw, row.UpperKw, row.Partial);
+                    if (explicitHourly)
+                        await CsvDownload.Row(writer, row.Timestamp, TimeZoneInfo.ConvertTime(row.Timestamp, zone), row.ActualKw,
+                            row.ObservedEnergyKwh, row.CoveredSeconds, row.ExpectedSeconds, row.ExpectedKw, row.LowerKw, row.UpperKw, row.Partial);
+                    else
+                        await CsvDownload.Row(writer, row.Timestamp, row.ActualKw, row.ObservedEnergyKwh, row.CoveredSeconds,
+                            row.ExpectedSeconds, row.ExpectedKw, row.LowerKw, row.UpperKw, row.Partial);
                 }
             });
         });

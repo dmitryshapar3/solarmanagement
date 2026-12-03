@@ -1300,7 +1300,6 @@
   "Missing history.": "Geçmiş eksik.",
   "Missing price hours": "Fiyatlandırılmamış saatler",
   "Missing price hours today": "Bugün fiyatlandırılmamış saatler",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "Fiyatlandırılmamış saatler asla sıfır olarak sayılmaz. Toplamlar yalnızca fiyatlandırılmış aralıkları kapsar.",
   "Missing socket state.": "Soket durumu eksik.",
   "Missing telemetry.": "Eksik telemetri.",
   "Mobile API": "Mobil API",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "Güneş enerjisi, ev, batarya ve şebeke enerji akışları",
   "Some command results could not be loaded. Commands require a successful recovery check.": "Bazı komut sonuçları yüklenemedi. Komutlar başarılı bir kurtarma kontrolü gerektirir.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "Bazı komut sonuçları yüklenemedi. Komut göndermek için başarılı bir kurtarma kontrolü gereklidir.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "Bazı tamamlanmış saatlerin henüz yayınlanmış fiyatı yok. Enerji görünür kalır; Değer hala mevcut değil.",
-  "Some export hours have no price": "Bazı ihracat saatlerinin fiyatı yok",
   "Some home data is unavailable. The latest verified readings are retained.": "Bazı ev verileri mevcut değil. En son doğrulanmış okumalar saklanır.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "Bazı aralıkların hizalanmış okumaları yok. Bunun nedeni yalnızca kaydedildiğinde gösterilir.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "Bazı İnverter geçmişi kullanılamıyor. Toplamlar yalnızca veri bulunan tam saatleri içerir.",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "Görünümü değiştirmek için sürükleyin · Yakınlaştırmak için kaydırın",
   "Drag to change view · Pinch to zoom": "Görünümü değiştirmek için sürükleyin · Yakınlaştırmak için iki parmak kullanın",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X ve Z yalnızca şemayı değiştirir. Y çatı azimutunu ayarlar.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Güneş dönüşü yalnızca şemayı değiştirir. Güneş enerjisi hesaplamaları aynı kalır."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "Güneş dönüşü yalnızca şemayı değiştirir. Güneş enerjisi hesaplamaları aynı kalır.",
+  "Hours valued": "Değeri hesaplanan saatler",
+  "Hours with available prices": "Fiyatı mevcut saatler",
+  "Positive export without complete prices is excluded from the value estimate.": "Fiyatları eksik olan pozitif şebeke ihracatı değer tahminine dahil edilmez.",
+  "Some completed hours are missing prices in SmartSolar.": "SmartSolar’da tamamlanan bazı saatlerin fiyatı eksik.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar’da tamamlanan bazı saatlerin fiyatı eksik. Bu saatlerdeki pozitif şebeke ihracatının değeri hesaplanamaz."
 }

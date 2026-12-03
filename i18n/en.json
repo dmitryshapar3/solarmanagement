@@ -1300,7 +1300,6 @@
   "Missing history.": "Missing history.",
   "Missing price hours": "Missing price hours",
   "Missing price hours today": "Missing price hours today",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "Missing prices are never counted as zero. Totals cover priced intervals only.",
   "Missing socket state.": "Missing socket state.",
   "Missing telemetry.": "Missing telemetry.",
   "Mobile API": "Mobile API",
@@ -2029,8 +2028,6 @@
   "Solar, home, battery and grid energy flows": "Solar, home, battery and grid energy flows",
   "Some command results could not be loaded. Commands require a successful recovery check.": "Some command results could not be loaded. Commands require a successful recovery check.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "Some command results could not be loaded. Sending a command requires a successful recovery check.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.",
-  "Some export hours have no price": "Some export hours have no price",
   "Some home data is unavailable. The latest verified readings are retained.": "Some home data is unavailable. The latest verified readings are retained.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "Some intervals have no aligned readings. Their cause is shown only when recorded.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "Some Inverter history is unavailable. Totals include only complete hours with data.",
@@ -2693,5 +2690,10 @@
   "Rotate sun around Z counterclockwise": "Rotate sun around Z counterclockwise",
   "Sun rotation": "Sun rotation",
   "Sun rotation changes the diagram only. Solar calculations stay the same.": "Sun rotation changes the diagram only. Solar calculations stay the same.",
-  "X and Z adjust the diagram only. Y sets the roof azimuth.": "X and Z adjust the diagram only. Y sets the roof azimuth."
+  "X and Z adjust the diagram only. Y sets the roof azimuth.": "X and Z adjust the diagram only. Y sets the roof azimuth.",
+  "Hours valued": "Hours valued",
+  "Hours with available prices": "Hours with available prices",
+  "Positive export without complete prices is excluded from the value estimate.": "Positive export without complete prices is excluded from the value estimate.",
+  "Some completed hours are missing prices in SmartSolar.": "Some completed hours are missing prices in SmartSolar.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued."
 }

@@ -34,7 +34,7 @@ public class SalesStatisticsTests
         Assert.DoesNotContain(">Year</button>",html);
         if(scenario=="normal"){Assert.Contains("1.20",html);Assert.Contains("5.00",html);}
         if(scenario=="error")Assert.Contains("Deye history is unavailable.",html);
-        if(scenario=="partial"){Assert.Contains("Partial data",html);Assert.Contains("price has not been published",html);Assert.Contains("Some completed hours",html);}
+        if(scenario=="partial"){Assert.Contains("Partial data",html);Assert.Contains("Some completed hours are missing prices in SmartSolar.",html);Assert.Contains("Partial readings",html);Assert.Contains("Price missing",html);Assert.DoesNotContain("published",html);}
     }
     [Fact] public async Task TotalsKeepExportEnergyValueAndEstimatedCreditDistinct()
     {
@@ -42,15 +42,29 @@ public class SalesStatisticsTests
         Assert.Contains("Estimated credit · × 1.23",html);Assert.Contains("Contract starts",html);Assert.Contains("Europe/Warsaw",html);
     }
     [Fact]
-    public async Task ExportSeparatesCreditedNetEnergyAndMeasuredVersusPricedCoverage()
+    public async Task ExportSeparatesCreditedNetEnergyAndMeasuredPricedAndValuedCoverage()
     {
-        var data=Result() with{CreditedExportKwh=3m,ExpectedHours=4,ObservedHours=3,ValuedHours=2};
+        var data=Result() with{CreditedExportKwh=3m,ExpectedHours=4,ObservedHours=3,ValuedHours=2,PriceAvailableHours=3};
         var html=await RenderAsync(data);
         Assert.Matches("data-testid=\"sales-credited\"[^>]*>Credited after hourly netting: 3[.]00 kWh",html);
         Assert.Matches("data-testid=\"sales-measured\"[^>]*>Measured hours: 3 / 4",html);
-        Assert.Contains("Priced hours: 2 / 4",html);
+        Assert.Matches("data-testid=\"sales-price-coverage\"[^>]*>Hours with available prices: 3 / 4",html);
+        Assert.Matches("data-testid=\"sales-valued\"[^>]*>Hours valued: 2 / 4",html);
         Assert.Contains("netted each hour",html);
         Assert.Contains("price source saved in your export contract",html);
+    }
+    [Fact]
+    public async Task CompletePricesDoNotWarnWhenOnlyGridReadingsAreMissing()
+    {
+        var data=Result() with{ExpectedHours=2,PriceAvailableHours=2,MissingPriceHours=[],
+            DataError="There are gaps in the measurements. Totals include only complete hours with data.",
+            Buckets=[Result().Buckets[0],new(Start.AddHours(1),Start.AddHours(2),null,null,null,null,1,0,0)]};
+        var html=await RenderAsync(data);
+        Assert.Contains("Hours with available prices: 2 / 2",html);
+        Assert.Contains("Measured hours: 1 / 2",html);
+        Assert.Contains("Partial readings",html);
+        Assert.DoesNotContain("Missing price hours",html);
+        Assert.DoesNotContain("Check prices again",html);
     }
     [Theory][InlineData(false)][InlineData(true)]
     public async Task CurrentHourIsSeparateFromCompletedTotalsAndNeverProjected(bool priceKnown)
@@ -208,7 +222,7 @@ public class SalesStatisticsTests
     }
     private static ExportSalesResult Scenario(string scenario)=>scenario switch{
         "zero"=>Result() with{ExportKwh=0,CreditedExportKwh=0,EnergyValuePln=0,EstimatedDepositPln=0,Buckets=[new(Start,Start.AddHours(1),0,0,0,0,1,1,1)]},
-        "partial"=>Result() with{ExpectedHours=2,ValuedHours=0,EnergyValuePln=null,EstimatedDepositPln=null,PriceError="The price has not been published yet.",Buckets=[new(Start,Start.AddHours(1),5,3,null,null,1,1,0),new(Start.AddHours(1),Start.AddHours(2),null,null,null,null,1,0,0)]},
+        "partial"=>Result() with{ExpectedHours=2,ValuedHours=0,EnergyValuePln=null,EstimatedDepositPln=null,PriceError="Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.",Buckets=[new(Start,Start.AddHours(1),5,3,null,null,1,1,0),new(Start.AddHours(1),Start.AddHours(2),null,null,null,null,1,0,0)]},
         "error"=>Result() with{DataError="Deye history is unavailable.",ExportKwh=null,Buckets=[]},"empty"=>Result() with{ExportKwh=null,Buckets=[]},
         "before-contract"=>Result(new(ExportSalesPeriod.Day,Today.AddDays(-3))) with{ExpectedHours=0,ObservedHours=0,ValuedHours=0,ExportKwh=null,Buckets=[]},
         "month"=>Result(new(ExportSalesPeriod.Month,new(2026,9,1))),"year"=>Result(new(ExportSalesPeriod.Year,new(2026,1,1))),"custom"=>Result(new(ExportSalesPeriod.Custom,Today,Today.AddDays(-2),Today)),_=>Result()};

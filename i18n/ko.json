@@ -1300,7 +1300,6 @@
   "Missing history.": "기록 누락.",
   "Missing price hours": "가격 누락 시간",
   "Missing price hours today": "오늘 가격 누락 시간",
-  "Missing prices are never counted as zero. Totals cover priced intervals only.": "누락된 가격은 0으로 계산하지 않습니다. 합계에는 가격이 있는 구간만 포함됩니다.",
   "Missing socket state.": "소켓 상태 누락.",
   "Missing telemetry.": "원격 측정 데이터 누락.",
   "Mobile API": "모바일 API",
@@ -2025,8 +2024,6 @@
   "Solar, home, battery and grid energy flows": "태양광, 가정, 배터리 및 계통의 에너지 흐름",
   "Some command results could not be loaded. Commands require a successful recovery check.": "일부 명령 결과를 불러올 수 없습니다. 명령을 실행하려면 복구 확인이 필요합니다.",
   "Some command results could not be loaded. Sending a command requires a successful recovery check.": "일부 명령 결과를 불러올 수 없습니다. 명령을 전송하려면 복구 확인이 필요합니다.",
-  "Some completed hours have no published price yet. Energy stays visible; value remains unavailable.": "일부 완료된 시간의 가격이 아직 발표되지 않았습니다. 전력량은 표시되지만 금액은 확인할 수 없습니다.",
-  "Some export hours have no price": "일부 송전 시간의 가격이 없습니다",
   "Some home data is unavailable. The latest verified readings are retained.": "일부 홈 데이터를 사용할 수 없습니다. 최근 확인된 측정값이 유지됩니다.",
   "Some intervals have no aligned readings. Their cause is shown only when recorded.": "일부 구간에 시각이 맞는 측정값이 없습니다. 원인은 기록된 경우에만 표시됩니다.",
   "Some Inverter history is unavailable. Totals include only complete hours with data.": "일부 인버터 기록을 사용할 수 없습니다. 총계는 데이터가 있는 완전한 시간만 포함합니다.",
@@ -2693,5 +2690,10 @@
   "Drag to change view · Scroll to zoom": "드래그하여 시점 변경 · 스크롤하여 확대/축소",
   "Drag to change view · Pinch to zoom": "드래그하여 시점 변경 · 두 손가락으로 확대/축소",
   "X and Z adjust the diagram only. Y sets the roof azimuth.": "X와 Z는 도표만 조정합니다. Y는 지붕 방위각을 설정합니다.",
-  "Sun rotation changes the diagram only. Solar calculations stay the same.": "태양 회전은 도표만 변경합니다. 태양광 발전 계산은 그대로 유지됩니다."
+  "Sun rotation changes the diagram only. Solar calculations stay the same.": "태양 회전은 도표만 변경합니다. 태양광 발전 계산은 그대로 유지됩니다.",
+  "Hours valued": "금액을 계산한 시간 수",
+  "Hours with available prices": "가격이 있는 시간 수",
+  "Positive export without complete prices is excluded from the value estimate.": "가격 정보가 완전하지 않은 양의 순송전량은 금액 추정에 포함되지 않습니다.",
+  "Some completed hours are missing prices in SmartSolar.": "SmartSolar에 일부 종료된 시간의 가격 정보가 없습니다.",
+  "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.": "SmartSolar에 일부 종료된 시간의 가격 정보가 없어 해당 시간의 양의 순송전량에 대한 금액을 계산할 수 없습니다."
 }

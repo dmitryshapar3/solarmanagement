@@ -70,6 +70,8 @@ public sealed record ProviderSocketCommandResult(string CommandId, string Status
 public sealed record ProviderGridSample(DateTimeOffset ObservedAt, int PowerWatts);
 public sealed record ProviderGridHistory(string RemoteId, IReadOnlyList<ProviderGridSample> Samples,
     string? ContinuationToken, bool IsComplete);
+public sealed record ProviderPvSample(DateTimeOffset ObservedAt, int PowerWatts);
+public sealed record ProviderPvHistory(string RemoteId, IReadOnlyList<ProviderPvSample> PvSamples, bool IsComplete);
 public sealed record WorkerConfiguration(string ProviderId, Guid InstanceId, long ConfigurationRevision,
     long Generation, IntegrationDraftConfiguration Configuration, IReadOnlyList<string> AllowedOrigins,
     int MaximumOperationTimeoutSeconds = 300);
