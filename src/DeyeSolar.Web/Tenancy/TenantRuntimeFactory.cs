@@ -107,6 +107,7 @@ public sealed class TenantRuntimeFactory(DbContextOptions<DeyeSolarDbContext> da
         services.AddSingleton<PvHistoryRecovery>();
         services.AddSingleton<ISocketController>(provider => provider.GetRequiredService<DynamicSocketGateway>());
         services.AddSingleton<ISocketInventoryService>(provider => provider.GetRequiredService<DynamicSocketGateway>());
+        services.AddSingleton<SocketIdleOffWorker>();
         services.AddSingleton<ISolarRadiationSource>(provider => provider.GetRequiredService<OpenMeteoCurrentSolarClient>());
         services.AddSingleton<ISolarEstimateStore, SolarEstimateStore>();
         services.AddSingleton<SolarEstimateService>();

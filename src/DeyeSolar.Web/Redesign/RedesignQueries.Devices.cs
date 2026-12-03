@@ -13,6 +13,8 @@ public sealed record DeviceDetailsDto(string Id, string Name, DeviceDto? Device,
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ProviderDisplayName { get; init; }
+    public bool IdleOffAvailable { get; init; }
+    public Guid? IdleOffRevision { get; init; }
 }
 public sealed record ConnectedServiceDto(Guid Id, string ProviderId, string Name, string Kind,
     string Status, bool Enabled, int SocketCount, string? DefaultInverterName, DateTimeOffset? LastReadingAt,
@@ -68,9 +70,15 @@ public sealed partial class RedesignQueries
         var association = binding is null ? null : IntegrationSocketAssociation.Read(binding);
         var canSwitch = binding is { Kind: "socket", Enabled: true } && instance?.State == "enabled"
             && IntegrationCapabilities.ReadSocket(binding).CanSwitch;
+        var idle = binding?.Kind == "socket" ? await SocketIdleOffSettings.ReadAsync(db, guid, ct) : null;
         return new DeviceDetailsDto(id, device?.Name ?? IntegrationDeviceDisplayName.Read(binding!) ?? binding!.Name, device, instance?.ProviderId, model, binding?.InstanceId,
             association?.SourceInverterId, association?.PhaseCount ?? 1, controlling.Select(r => r.ToDto()).ToArray(),
-            confirmation, binding?.AddedAt, canSwitch, binding?.Kind == "socket") { ProviderDisplayName = providerDisplayName };
+            confirmation, binding?.AddedAt, canSwitch, binding?.Kind == "socket")
+        {
+            ProviderDisplayName = providerDisplayName,
+            IdleOffAvailable = canSwitch && IntegrationCapabilities.ReadSocket(binding!).CanMeasurePower,
+            IdleOffRevision = idle?.Revision
+        };
     }
 
     public async Task<IntegrationStatusViewDto> IntegrationsAsync(CancellationToken ct = default)

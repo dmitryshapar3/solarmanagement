@@ -64,7 +64,11 @@ public sealed record ProviderInverterTelemetry(string RemoteId, DateTimeOffset R
     ProviderMeasurement BatteryVoltage, ProviderMeasurement BatteryCurrent, ProviderMeasurement SolarPower,
     ProviderMeasurement GridPower, ProviderMeasurement LoadPower);
 public sealed record ProviderSocketTelemetry(string RemoteId, string? Channel, bool? IsOn, bool? Online,
-    int? CurrentPowerWatts, DateTimeOffset? ObservedAt, DateTimeOffset ReceivedAt);
+    int? CurrentPowerWatts, DateTimeOffset? ObservedAt, DateTimeOffset ReceivedAt)
+{
+    // This must timestamp the exact watt sample. Never copy a switch timestamp, last-seen or receive time.
+    public DateTimeOffset? PowerObservedAt { get; init; }
+}
 public sealed record ProviderSocketCommandResult(string CommandId, string Status, string? OperationToken = null,
     ProviderSocketTelemetry? ObservedState = null);
 public sealed record ProviderGridSample(DateTimeOffset ObservedAt, int PowerWatts);

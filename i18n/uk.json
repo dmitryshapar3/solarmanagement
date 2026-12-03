@@ -2718,5 +2718,8 @@
   "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "Частковий баланс включає всі нараховані фіксовані платежі й лише години з показаннями та відомою вартістю віддачі.",
   "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Після початку договору купівля розраховується за погодинним сальдо. Місячна фіксована плата ділиться порівну на календарні дні, а вся денна частка нараховується опівночі за місцевим часом.",
   "Daily share posts at local midnight.": "Денна частка нараховується опівночі за місцевим часом.",
-  "Fixed fees accrued; energy includes covered hours only.": "Фікс нараховано; енергія врахована лише за години з даними."
+  "Fixed fees accrued; energy includes covered hours only.": "Фікс нараховано; енергія врахована лише за години з даними.",
+  "Switch off after the load stops": "Вимикати після припинення навантаження",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Після навантаження понад 10 Вт розетка вимкнеться, якщо потужність не перевищує 5 Вт протягом 5 хвилин. Потрібні свіжі показники потужності з позначкою часу.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Функція призупиняється, поки розеткою керує інша автоматизація SmartSolar. Перевірте, чи обладнання й електричне коло розраховані на це навантаження."
 }

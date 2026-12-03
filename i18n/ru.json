@@ -2718,5 +2718,8 @@
   "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "В частичный баланс входят все начисленные фиксированные платежи и только часы с замерами и известной стоимостью отдачи.",
   "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "После начала договора покупки считаются по почасовому сальдо. Месячная фиксированная плата делится поровну на календарные дни; вся дневная доля начисляется в местную полночь.",
   "Daily share posts at local midnight.": "Вся доля за день начисляется в местную полночь.",
-  "Fixed fees accrued; energy includes covered hours only.": "Фикс начислен; энергия учтена только по часам с данными."
+  "Fixed fees accrued; energy includes covered hours only.": "Фикс начислен; энергия учтена только по часам с данными.",
+  "Switch off after the load stops": "Отключать после прекращения нагрузки",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "После нагрузки выше 10 Вт розетка отключится, если мощность держится не выше 5 Вт пять минут. Нужны свежие показания мощности с отметкой времени.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Если розеткой управляет другая автоматизация SmartSolar, отключение по простою не сработает. Проверьте, что оборудование и цепь рассчитаны на эту нагрузку."
 }

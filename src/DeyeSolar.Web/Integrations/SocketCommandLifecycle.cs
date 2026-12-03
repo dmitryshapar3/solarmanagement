@@ -250,6 +250,7 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
             var payload = $"{binding.Id:D}/{desired}" + (choice?.Policy is { } policy ? "/" + policy : "");
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
             await using var db = await factory.CreateDbContextAsync(ct);
+            long? idleIntent = null;
             await using (var intent = await db.Database.BeginTransactionAsync(ct))
             {
                 await access.EnsureAsync(ct, userId);
@@ -257,6 +258,7 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
                 if (!await IntegrationPersistenceGuard.LockCurrentAsync(db, binding.Id, session.ConfigurationRevision, session.Generation, ct))
                     throw new InvalidOperationException("The socket connection changed before the command was recorded.");
                 await IntegrationAutomationSourceGuard.ValidateAsync(db, binding.Id, ct);
+                await SocketIdleOffGuard.ValidateAsync(db, binding, session.ConfigurationRevision, session.Generation, desired, ct);
                 var existing = await db.IntegrationCommands.SingleOrDefaultAsync(c => c.Id == request.CommandId.Value, ct);
                 if (existing is not null)
                 {
@@ -299,18 +301,21 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
                     intentCommand.PausedRuleIdsJson = JsonSerializer.Serialize(paused.Select(r => r.Id).ToArray());
                 }
                 db.IntegrationCommands.Add(intentCommand);
-                db.ActivityEvents.Add(new Redesign.ActivityEvent
+                var evidence = new Redesign.ActivityEvent
                 {
                     Kind = choice is null ? "command.automation" : "command.manual",
                     DeviceId = binding.Id.ToString("D"), OccurredAt = clock.GetUtcNow().UtcDateTime,
                     RecordedAt = clock.GetUtcNow().UtcDateTime, ActorUserId = choice?.UserId, Client = choice?.Client,
-                    State = desired, ReasonCode = "requested", ValuesJson = JsonSerializer.Serialize(new { commandId = intentCommand.Id })
-                });
+                    State = desired, ReasonCode = SocketIdleOffGuard.IsActive ? "idle_off_requested" : "requested", ValuesJson = JsonSerializer.Serialize(new { commandId = intentCommand.Id })
+                };
+                db.ActivityEvents.Add(evidence);
                 await db.SaveChangesAsync(ct);
+                if (SocketIdleOffGuard.IsActive) idleIntent = evidence.Id;
                 await intent.CommitAsync(ct);
             }
             var command = db.IntegrationCommands.Local.Single(c => c.Id == request.CommandId.Value);
             // Once intent is durable, cancellation may leave an uncertain remote effect; never replay it.
+            var idleRemoteStarted = false;
             if (!Capabilities(binding).CanSwitch)
             {
                 command.Status = "rejected";
@@ -322,6 +327,12 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
                     await bindings.CurrentAsync(binding, expected, ct);
                     if (authorizeCommand is not null) await authorizeCommand(ct);
                     IntegrationAutomationSourceGuard.ValidateDecision();
+                    if (idleIntent is not null)
+                    {
+                        SocketIdleOffGuard.ValidateFreshObservation(await ReadObservationAsync(binding, session, ct));
+                        await SocketIdleOffGuard.ValidateAsync(db, binding, session.ConfigurationRevision, session.Generation, desired, ct, idleIntent);
+                    }
+                    idleRemoteStarted = idleIntent is not null;
                     var json = await executor.InvokeAsync(session, "socket.set", IntegrationJson.Element(new
                     {
                         remoteId = binding.RemoteId,
@@ -347,6 +358,11 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
                 {
                     command.Status = "rejected";
                     command.ErrorCode = "authorization_changed";
+                }
+                catch (Exception) when (idleIntent is not null && !idleRemoteStarted)
+                {
+                    command.Status = "rejected";
+                    command.ErrorCode = "observation_unavailable";
                 }
                 catch (Exception exception)
                 {
@@ -400,9 +416,11 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
         await transaction.CommitAsync(CancellationToken.None);
     }
     private sealed class Socket(SocketCommandLifecycle owner, IntegrationDeviceBindingEntity binding,
-        IntegrationSession session, string? userId = null, Func<CancellationToken, Task>? authorizeCommand = null) : ISmartSocket
+        IntegrationSession session, string? userId = null, Func<CancellationToken, Task>? authorizeCommand = null) : ISmartSocket, IBoundSocket
     {
         public SocketId Id => new(binding.Id);
+        public long Revision => session.ConfigurationRevision;
+        public long Generation => session.Generation;
         public SocketCapabilities Capabilities { get; } = SocketCommandLifecycle.Capabilities(binding);
         public Task<SocketState> ReadAsync(CancellationToken ct) => owner.ReadObservationAsync(binding, session, ct);
         public Task<SocketCommandResult> SetPowerAsync(SetSocketPowerCommand command, CancellationToken ct)

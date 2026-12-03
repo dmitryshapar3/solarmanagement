@@ -256,10 +256,29 @@ public sealed class PlugProviderE2ETests
         server.AssertNoProtocolFailures();
     }
 
+    [Fact]
+    public async Task AqaraSeparatelyTimestampsVerifiedMeteredPowerWithoutSubstitutingSwitchTime()
+    {
+        var fixture = new PlugFixture("AqaraCloud") { VerifiedAqaraWatts = true };
+        await using var server = new MockVendorServer(fixture.Source, fixture.Handle);
+        await using var worker = await fixture.StartAsync(server);
+        var reading = await worker.CallAsync("socket.read", new { remoteId = "plug-1", channel = fixture.Channel });
+        Assert.Equal(123, reading.GetProperty("currentPowerWatts").GetInt32());
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1791100860000), reading.GetProperty("powerObservedAt").GetDateTimeOffset());
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1791100800000), reading.GetProperty("observedAt").GetDateTimeOffset());
+
+        fixture.MissingAqaraPowerTimestamp = true;
+        var unknown = await worker.CallAsync("socket.read", new { remoteId = "plug-1", channel = fixture.Channel });
+        Assert.Equal(123, unknown.GetProperty("currentPowerWatts").GetInt32());
+        Assert.Equal(JsonValueKind.Null, unknown.GetProperty("powerObservedAt").ValueKind);
+        Assert.Equal(0, fixture.CommandCount);
+        server.AssertNoProtocolFailures();
+    }
+
     private sealed class PlugFixture(string suffix)
     {
         public bool On = true, AuthenticationFailure, ExcessiveInventory, MissingValues, Offline, RejectCommands, Multi;
-        public bool ResourceModelMismatch;
+        public bool ResourceModelMismatch, VerifiedAqaraWatts, MissingAqaraPowerTimestamp;
         public bool ApplyCommands = true;
         public int CommandCount, PagedInventoryCount;
         public int? UiidOverride;
@@ -395,14 +414,19 @@ public sealed class PlugProviderE2ETests
             {
                 Assert.Equal("lumi.plug.maeu01", data.GetProperty("model").GetString());
                 var model = ResourceModelMismatch ? "lumi.plug.other" : "lumi.plug.maeu01";
-                return AqaraResult(new[] { new { resourceId = "4.1.85", enums = "0,1", access = 7, unit = 1, model }, new { resourceId = "0.12.85", enums = "", access = 3, unit = 1, model } });
+                return AqaraResult(new[] { new { resourceId = "4.1.85", enums = "0,1", access = 7, unit = (object)1, model }, new { resourceId = "0.12.85", enums = "", access = 3, unit = VerifiedAqaraWatts ? (object)"W" : 1, model } });
             }
             if (intent == "query.resource.value")
             {
                 var resources = Assert.Single(data.GetProperty("resources").EnumerateArray());
                 Assert.Equal("plug-1", resources.GetProperty("subjectId").GetString());
-                Assert.Equal("4.1.85", Assert.Single(resources.GetProperty("resourceIds").EnumerateArray()).GetString());
-                return AqaraResult(new[] { new { subjectId = "plug-1", resourceId = "4.1.85", value = MissingValues ? null : On ? "1" : "0", timeStamp = MissingValues ? null : (long?)1791100800000 } });
+                var expected = VerifiedAqaraWatts ? new[] { "4.1.85", "0.12.85" } : ["4.1.85"];
+                Assert.Equal(expected, resources.GetProperty("resourceIds").EnumerateArray().Select(id => id.GetString()));
+                var items = new List<object> { new { subjectId = "plug-1", resourceId = "4.1.85",
+                    value = MissingValues ? null : On ? "1" : "0", timeStamp = MissingValues ? null : (long?)1791100800000 } };
+                if (VerifiedAqaraWatts)
+                    items.Add(new { subjectId = "plug-1", resourceId = "0.12.85", value = "123", timeStamp = MissingAqaraPowerTimestamp ? (long?)null : 1791100860000 });
+                return AqaraResult(items);
             }
             Assert.Equal("write.resource.device", intent);
             var subject = Assert.Single(data.EnumerateArray()); Assert.Equal("plug-1", subject.GetProperty("subjectId").GetString());

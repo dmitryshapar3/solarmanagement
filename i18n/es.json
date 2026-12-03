@@ -2718,5 +2718,8 @@
   "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "El balance parcial incluye todos los cargos fijos devengados y solo las horas con lecturas y un valor de exportación conocido.",
   "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Tras el inicio del contrato, el coste se basa en la importación neta horaria. El cargo fijo mensual se divide entre los días naturales y se devenga la cuota diaria completa a medianoche local.",
   "Daily share posts at local midnight.": "La cuota diaria se devenga a medianoche local.",
-  "Fixed fees accrued; energy includes covered hours only.": "Cargos fijos devengados; energía solo de horas con datos."
+  "Fixed fees accrued; energy includes covered hours only.": "Cargos fijos devengados; energía solo de horas con datos.",
+  "Switch off after the load stops": "Apagar cuando cese la carga",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Tras medir una carga superior a 10 W, el enchufe se apaga al pasar 5 minutos a 5 W o menos. Se necesitan lecturas de potencia recientes y con marca de tiempo.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Esta función se pausa si otra automatización de SmartSolar controla el enchufe. Comprueba que el equipo y el circuito estén preparados para la carga."
 }

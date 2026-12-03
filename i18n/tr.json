@@ -2718,5 +2718,8 @@
   "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "Kısmi bakiye, tüm tahakkuk eden sabit ücretleri ve yalnızca ölçümü ve satış değeri bilinen saatleri içerir.",
   "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Sözleşme başladıktan sonra alış bedeli saatlik net çekişi kullanır. Aylık sabit ücret takvim günlerine eşit bölünür ve günlük payın tamamı yerel gece yarısında işlenir.",
   "Daily share posts at local midnight.": "Günlük pay yerel gece yarısında işlenir.",
-  "Fixed fees accrued; energy includes covered hours only.": "Sabit ücretler işlendi; enerji yalnızca verisi olan saatleri kapsar."
+  "Fixed fees accrued; energy includes covered hours only.": "Sabit ücretler işlendi; enerji yalnızca verisi olan saatleri kapsar.",
+  "Switch off after the load stops": "Yük sona erdiğinde kapat",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "10 W üzerinde yük ölçüldükten sonra, güç 5 dakika boyunca 5 W veya altında kalırsa priz kapanır. Zaman damgalı güncel güç ölçümleri gerekir.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Prizi başka bir SmartSolar otomasyonu denetlediğinde bu özellik duraklatılır. Cihazın ve devrenin yüke uygun olduğunu kontrol edin."
 }

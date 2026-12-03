@@ -2718,5 +2718,8 @@
   "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "Dílčí bilance zahrnuje všechny vzniklé pevné poplatky a jen hodiny s odečty a známou hodnotou dodávky.",
   "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Po začátku smlouvy se nákup počítá z hodinového čistého odběru. Měsíční pevný poplatek se dělí rovnoměrně na kalendářní dny a denní část se účtuje celá o místní půlnoci.",
   "Daily share posts at local midnight.": "Denní část se účtuje o místní půlnoci.",
-  "Fixed fees accrued; energy includes covered hours only.": "Pevné poplatky jsou zaúčtovány; energie jen za hodiny s údaji."
+  "Fixed fees accrued; energy includes covered hours only.": "Pevné poplatky jsou zaúčtovány; energie jen za hodiny s údaji.",
+  "Switch off after the load stops": "Vypnout po ukončení odběru",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Po naměření odběru nad 10 W se zásuvka vypne po 5 minutách při výkonu nejvýše 5 W. Jsou potřeba čerstvá měření výkonu s časovým údajem.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Funkce se pozastaví, pokud zásuvku řídí jiná automatizace SmartSolar. Zkontrolujte, že zařízení i obvod odpovídají zátěži."
 }

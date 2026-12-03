@@ -2718,5 +2718,8 @@
   "The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value.": "Die Teilbilanz enthält alle angefallenen Fixkosten und nur Stunden mit Messwerten und bekanntem Einspeisewert.",
   "Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.": "Nach Vertragsbeginn zählt der stündliche Nettobezug. Die monatliche Grundgebühr wird gleichmäßig auf Kalendertage verteilt und der volle Tagesanteil um Mitternacht Ortszeit verbucht.",
   "Daily share posts at local midnight.": "Der Tagesanteil wird um Mitternacht Ortszeit verbucht.",
-  "Fixed fees accrued; energy includes covered hours only.": "Fixkosten sind verbucht; Energie nur für Stunden mit Daten."
+  "Fixed fees accrued; energy includes covered hours only.": "Fixkosten sind verbucht; Energie nur für Stunden mit Daten.",
+  "Switch off after the load stops": "Nach Ende der Last ausschalten",
+  "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Nach einer gemessenen Last über 10 W wird bei 5 W oder weniger nach 5 Minuten ausgeschaltet. Dafür sind aktuelle Leistungsmesswerte mit Zeitstempel erforderlich.",
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Diese Funktion pausiert, wenn eine andere SmartSolar-Automatisierung die Steckdose steuert. Prüfen Sie, ob Gerät und Stromkreis für die Last ausgelegt sind."
 }
