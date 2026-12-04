@@ -1,0 +1,6 @@
+FROM python:3.13-slim
+WORKDIR /app
+COPY bridge.py .
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+USER 1654:1654
+ENTRYPOINT ["python", "/app/bridge.py"]

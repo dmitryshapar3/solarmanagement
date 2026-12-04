@@ -1,0 +1,62 @@
+{
+  "providerId": "audi.charger",
+  "packageVersion": "1.0.0",
+  "publisherId": "solar-management",
+  "wireVersion": 1,
+  "runtimeIdentifier": "portable",
+  "entryPoint": "SolarManagement.Providers.AudiCharger.dll",
+  "files": {},
+  "allowedOrigins": [],
+  "descriptor": {
+    "providerId": "audi.charger",
+    "packageVersion": "1.0.0",
+    "packageDigest": "",
+    "descriptorDigest": "",
+    "displayName": "Audi Charger",
+    "uiContractVersion": 1,
+    "configurationVersion": 1,
+    "requiredUiFeatures": [
+      "secret",
+      "wizard",
+      "groups",
+      "instructions",
+      "device-selector"
+    ],
+    "fields": [
+      {
+        "key": "bridgeKey",
+        "kind": "secret",
+        "label": "Local Audi bridge key",
+        "required": true,
+        "secret": true
+      }
+    ],
+    "actions": [
+      "test",
+      "discover"
+    ],
+    "uiLayout": {
+      "version": 1,
+      "steps": [
+        {
+          "id": "socket",
+          "title": "Audi Charger",
+          "instructions": "Connect a server-managed Home Assistant bridge for one Audi. This controls charging, not the wallbox or charge limit.",
+          "groups": [
+            {
+              "id": "credentials",
+              "title": "Local authorization",
+              "fieldKeys": [
+                "bridgeKey"
+              ],
+              "actions": [
+                "test",
+                "discover"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

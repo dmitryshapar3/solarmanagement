@@ -1,0 +1,13 @@
+{
+  "haOrigin": "http://192.168.10.10:8123",
+  "haDeviceId": "00000000000000000000000000000001",
+  "bridgeDeviceId": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "power": "sensor.q5_charging_power",
+    "charging": "sensor.q5_charging_state",
+    "plug": "binary_sensor.q5_plug_state",
+    "updated": "sensor.q5_last_update",
+    "battery": "sensor.q5_state_of_charge",
+    "target": "sensor.q5_target_state_of_charge"
+  }
+}

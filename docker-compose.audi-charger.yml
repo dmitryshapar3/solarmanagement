@@ -1,0 +1,28 @@
+# Optional operator-local override. No host port is published.
+services:
+  deye-solar:
+    volumes:
+      - type: bind
+        source: ${SOLAR_AUDI_SOCKET_DIRECTORY:?Set the local Audi socket directory}
+        target: /run/smartsolar-audi
+        read_only: true
+  audi-charger-bridge:
+    build: ./deploy/audi-charger
+    init: true
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      AUDI_BRIDGE_CONFIG: /run/audi-private/config.json
+      AUDI_BRIDGE_KEY_FILE: /run/audi-private/bridge-key
+      AUDI_HA_TOKEN_FILE: /run/audi-private/ha-token
+    volumes:
+      - type: bind
+        source: ${SOLAR_AUDI_SOCKET_DIRECTORY:?Set the local Audi socket directory}
+        target: /run/smartsolar-audi
+      - type: bind
+        source: ${SOLAR_AUDI_PRIVATE_DIRECTORY:?Set the protected Audi config directory}
+        target: /run/audi-private
+        read_only: true
