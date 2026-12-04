@@ -59,10 +59,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class HA:
-    def __init__(self, base, token, entities, device, bridge_id):
-        self.base = home_assistant_origin(base)
+    def __init__(self, base, token, entities, device, bridge_id, transport=None):
+        self.base = home_assistant_origin(base) if transport is None else None
         self.token = token
-        if not token or len(token) > 1024 or any(c.isspace() for c in token):
+        if transport is None and (not token or len(token) > 1024 or any(c.isspace() for c in token)):
             raise ValueError("Invalid Home Assistant credential.")
         self.entities = {key: entities[key] for key in FIELDS}
         if not all(ENTITY.fullmatch(v) for v in self.entities.values()):
@@ -70,13 +70,16 @@ class HA:
         if not re.fullmatch(r"[a-f0-9]{32}", device) or canonical_uuid(bridge_id) != bridge_id:
             raise ValueError("Invalid pinned vehicle or bridge identity.")
         self.device, self.bridge_id = device, bridge_id
-        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        self.transport = transport
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()) if transport is None else None
         self.gate = threading.Lock()
         self.cache_gate = threading.Lock()
         self.cached = None
         self.seen = {}
 
     def request(self, path, body=None, timeout=4):
+        if self.transport is not None:
+            return self.transport(path, body, timeout)
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
         data = None
         if body is not None:

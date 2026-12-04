@@ -19,4 +19,6 @@ The relay checks that observations are coherent, rejects unsafe starts (unplugge
 ## Verification
 
 - dotnet test tests/SolarManagement.Integrations.Tests
-- python -m unittest discover -s deploy/audi-charger -v (Linux for the Unix socket test)
+- python -m unittest test_bridge -v from deploy/audi-charger (Linux for the Unix socket test)
+
+The deployment may instead run the relay inside Home Assistant using ha_component plus bridge.py, as the smartsolar_audi_bridge custom component. This variant needs no Home Assistant account token; it mounts the same local-only socket and private bridge config, and uses the existing Audi integration for the pinned vehicle. Enable smartsolar_audi_bridge in configuration.yaml. Never run both relay alternatives against the same socket.
