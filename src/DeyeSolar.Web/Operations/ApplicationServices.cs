@@ -49,6 +49,20 @@ public static class ApplicationServices
         builder.Services.ConfigureApplicationCookie(options =>
         {
             options.LoginPath = "/signin";
+            var redirectToLogin = options.Events.OnRedirectToLogin;
+            options.Events.OnRedirectToLogin = context =>
+            {
+                // The public edge terminates HTTPS. Keep browser challenges same-origin
+                // without relying on headers from an untrusted forwarding peer.
+                if (!context.Request.Path.StartsWithSegments("/api") &&
+                    Uri.TryCreate(context.RedirectUri, UriKind.Absolute, out var login) &&
+                    login.AbsolutePath == (context.Request.PathBase + options.LoginPath).Value)
+                {
+                    context.Response.Redirect(login.PathAndQuery);
+                    return Task.CompletedTask;
+                }
+                return redirectToLogin(context);
+            };
             options.LogoutPath = "/logout";
             options.ExpireTimeSpan = TimeSpan.FromDays(30);
             options.SlidingExpiration = true;
