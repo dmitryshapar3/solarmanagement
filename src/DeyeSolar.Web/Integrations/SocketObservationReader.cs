@@ -16,9 +16,7 @@ internal sealed class SocketObservationReader(IIntegrationRuntimeExecutor execut
     {
         await access.EnsureAsync(ct);
         var session = await bindings.CurrentAsync(binding, expected, ct);
-        var method = forceRefresh && session.Package.ProviderId == "audi.charger"
-            && Version.TryParse(session.Package.PackageVersion, out var version) && version >= new Version(1, 0, 1)
-            ? "socket.refresh" : "socket.read";
+        var method = forceRefresh ? "socket.refresh" : "socket.read";
         var json = await executor.InvokeAsync(session, method, IntegrationJson.Element(new { remoteId = binding.RemoteId, channel = binding.Channel }), ct);
         await bindings.CurrentAsync(binding, expected, ct);
         var data = json.Deserialize<ProviderSocketTelemetry>(IntegrationJson.Options) ?? throw new InvalidDataException("Missing socket state.");
@@ -47,10 +45,10 @@ internal sealed class SocketObservationReader(IIntegrationRuntimeExecutor execut
                 await db.SaveChangesAsync(ct);
             }
         }
-        var (status, error) = SocketOperationalStatus.Assess(session.Package.ProviderId, data, clock.GetUtcNow());
+        var (status, error) = SocketOperationalStatus.Assess(data, clock.GetUtcNow());
         if (error is not null && _activeFaults.TryAdd(binding.Id, error))
             logger?.LogWarning("Device {DeviceId} ({ProviderId}) reported {DeviceErrorCode} at {ObservedAt}",
-                binding.Id, session.Package.ProviderId, error, data.ObservedAt);
+                binding.Id, session.Package.ProviderId, error, data.OperationalErrorObservedAt ?? data.ObservedAt);
         else if (error is null && status is "charging" or "active" or "idle")
             _activeFaults.TryRemove(binding.Id, out _);
 

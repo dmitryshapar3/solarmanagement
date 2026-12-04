@@ -69,6 +69,9 @@ public sealed record ProviderSocketTelemetry(string RemoteId, string? Channel, b
     // This must timestamp the exact watt sample. Never copy a switch timestamp, last-seen or receive time.
     public DateTimeOffset? PowerObservedAt { get; init; }
     public string? OperationalErrorCode { get; init; }
+    public string? OperatingProfile { get; init; }
+    // Time of explicit device-fault evidence, separate from the watt/switch sample.
+    public DateTimeOffset? OperationalErrorObservedAt { get; init; }
 }
 public sealed record ProviderSocketCommandResult(string CommandId, string Status, string? OperationToken = null,
     ProviderSocketTelemetry? ObservedState = null);

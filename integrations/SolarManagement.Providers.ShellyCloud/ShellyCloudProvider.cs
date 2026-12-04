@@ -12,7 +12,7 @@ public class ShellyCloudProvider : IIntegrationWorkerProvider
     private readonly ShellyCloudClient _client;
     public int MinimumOperationTimeoutSeconds { get; }
     public const string ProviderId = "shelly.cloud";
-    public static IReadOnlyList<string> Operations { get; } = ["test", "discover", "socket.read", "socket.set", "socket.inventory"];
+    public static IReadOnlyList<string> Operations { get; } = ["test", "discover", "socket.read", "socket.refresh", "socket.set", "socket.inventory"];
     public ShellyCloudProvider(WorkerConfiguration configuration, HttpClient? httpClient = null)
     {
         var options = configuration.Configuration.Values.Deserialize<ShellyOptions>(IntegrationJson.Options) ?? new();
@@ -43,7 +43,7 @@ public class ShellyCloudProvider : IIntegrationWorkerProvider
             throw new ArgumentException("Device identity is invalid.");
         var channel = parameters.TryGetProperty("channel", out var element) && element.ValueKind == JsonValueKind.String
             ? int.Parse(element.GetString()!, System.Globalization.CultureInfo.InvariantCulture) : 0;
-        if (method == "socket.read")
+        if (method is "socket.read" or "socket.refresh")
         {
             return IntegrationJson.Element(await _client.ReadNormalizedStateAsync(remoteId, channel, ct));
         }

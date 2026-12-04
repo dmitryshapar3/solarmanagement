@@ -94,9 +94,31 @@ public class ShellyCloudClient : ISocketController
         if (power is null && channel == 0) power = ReadNumber(status, "apower") ?? ReadNumber(status, "power");
         var watts = power is { } number && double.IsFinite(number) && number is >= 0 and <= int.MaxValue
             ? (int?)checked((int)Math.Round(number)) : null;
+        var now = DateTimeOffset.UtcNow;
+        var hasFault = HasChannelFault(status, channel, IsPro3Em(raw, status));
         return new(deviceId, channel.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            hasChannel ? ReadSwitchState(status, channel) : null, online, watts, null, DateTimeOffset.UtcNow);
+            hasChannel ? ReadSwitchState(status, channel) : null, online, watts, null, now)
+        {
+            OperatingProfile = "electric_load",
+            OperationalErrorCode = hasFault ? "device_reported_error" : null,
+            OperationalErrorObservedAt = hasFault ? now : null
+        };
     }
+
+    private static bool HasChannelFault(JsonElement status, int channel, bool pro3em)
+    {
+        if (TryGetSwitchElement(status, channel, out var output) && HasReportedErrors(output)) return true;
+        if (TryGetArrayElement(status, "relays", channel, out var relay)
+            && (ReadBoolish(relay, "overpower") is true || ReadBoolish(status, "overtemperature") is true)) return true;
+        // The meter and the output add-on describe the same load only for this known layout.
+        return channel >= 100 && pro3em && status.TryGetProperty("em:0", out var meter)
+            && meter.ValueKind == JsonValueKind.Object && HasReportedErrors(meter);
+    }
+
+    private static bool HasReportedErrors(JsonElement component)
+        => component.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array
+            && errors.EnumerateArray().Any(error => error.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(error.GetString()));
 
     public async Task<IReadOnlyList<ProviderSocketTelemetry>> GetNormalizedInventoryAsync(CancellationToken ct)
     {

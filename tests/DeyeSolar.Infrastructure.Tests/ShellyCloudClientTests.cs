@@ -71,6 +71,27 @@ public class ShellyCloudClientTests
     }
 
     [Fact]
+    public async Task NormalizedShellyFaultIsSanitizedAndScopedToTheSelectedChannel()
+    {
+        const string payload = """
+            [{"id":"abc123","online":true,"status":{
+              "switch:0":{"output":false,"apower":0,"errors":["overtemp"]},
+              "switch:1":{"output":true,"apower":42}}}]
+            """;
+        Task<HttpResponseMessage> Respond(HttpRequestMessage _) => Task.FromResult(JsonResponse(payload));
+        var client = CreateClient(new QueueHttpMessageHandler(Respond, Respond));
+        var faulted = await client.ReadNormalizedStateAsync("abc123", 0, default);
+        var healthy = await client.ReadNormalizedStateAsync("abc123", 1, default);
+        Assert.True(faulted.Online);
+        Assert.Equal(0, faulted.CurrentPowerWatts);
+        Assert.Equal("device_reported_error", faulted.OperationalErrorCode);
+        Assert.NotNull(faulted.OperationalErrorObservedAt);
+        Assert.Null(faulted.PowerObservedAt);
+        Assert.Equal(42, healthy.CurrentPowerWatts);
+        Assert.Null(healthy.OperationalErrorCode);
+    }
+
+    [Fact]
     public async Task GetDevicesWithStatusAsync_ParsesAllStatusAndFiltersSwitchDevices()
     {
         var handler = new QueueHttpMessageHandler(_ => Task.FromResult(JsonResponse("""

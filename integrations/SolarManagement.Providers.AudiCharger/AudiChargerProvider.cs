@@ -120,6 +120,8 @@ public sealed class AudiChargerProvider : IIntegrationWorkerProvider
             fresh ? state.ObservedAt : null, now)
         {
             // The aggregate car timestamp is not an exact timestamp for a watts sample.
+            OperatingProfile = "electric_vehicle_charging",
+            OperationalErrorObservedAt = fresh && state.ErrorCode == "audi_charging_error" ? state.ObservedAt : null,
             OperationalErrorCode = fresh && state.ErrorCode == "audi_charging_error" ? state.ErrorCode : null,
             PowerObservedAt = null
         };

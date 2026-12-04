@@ -18,6 +18,7 @@ internal sealed class WorkerConnection : IAsyncDisposable
     private int _disposed;
     private int _requestTimeoutSeconds;
     private readonly TaskCompletionSource _disposeCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public bool SupportsExplicitSocketRefresh { get; set; }
     public WorkerConnection(IntegrationInstalledPackage package, IntegrationRuntimeOptions options)
     {
         _options = options;

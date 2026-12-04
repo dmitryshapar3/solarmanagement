@@ -37,7 +37,9 @@ public sealed class IntegrationWorkerRuntime : IIntegrationRuntimeExecutor, IInt
             await worker.Calls.WaitAsync(operation.Token);
             try
             {
-                var result = await worker.Connection.CallAsync(method, parameters, operation.Token);
+                var dispatch = method == "socket.refresh" && !worker.Connection.SupportsExplicitSocketRefresh
+                    ? "socket.read" : method;
+                var result = await worker.Connection.CallAsync(dispatch, parameters, operation.Token);
                 await _gate.WaitAsync(CancellationToken.None);
                 try
                 {
@@ -166,6 +168,7 @@ public sealed class IntegrationWorkerRuntime : IIntegrationRuntimeExecutor, IInt
             var handshake = (await worker.CallAsync("handshake", new { }, ct)).Deserialize<WorkerHandshake>(IntegrationJson.Options);
             if (handshake?.WireVersion != 1 || handshake.ProviderId != identity.ProviderId)
                 throw new InvalidDataException("Integration worker handshake does not match its signed package.");
+            worker.SupportsExplicitSocketRefresh = handshake.Operations?.Contains("socket.refresh", StringComparer.Ordinal) == true;
             var initialized = await worker.CallAsync("initialize", new WorkerConfiguration(identity.ProviderId, instance, revision,
                 generation, configuration, package.Manifest.AllowedOrigins, _options.MaximumNegotiatedRequestTimeoutSeconds), ct);
             if (initialized.TryGetProperty("minimumOperationTimeoutSeconds", out var timeout))
