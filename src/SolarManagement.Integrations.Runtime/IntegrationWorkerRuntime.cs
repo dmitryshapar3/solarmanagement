@@ -24,7 +24,7 @@ public sealed class IntegrationWorkerRuntime : IIntegrationRuntimeExecutor, IInt
     { _packages = packages; _options = options.Value; _options.Validate(); }
     public async Task<JsonElement> InvokeAsync(IntegrationSession session, string method, JsonElement parameters, CancellationToken ct)
     {
-        if (method is not ("inverter.read" or "inverter.history" or "socket.read" or "socket.set" or "socket.inventory" or "socket.result"))
+        if (method is not ("inverter.read" or "inverter.history" or "socket.refresh" or "socket.read" or "socket.set" or "socket.inventory" or "socket.result"))
             throw new ArgumentException("Unsupported device operation.", nameof(method));
         EnterQueue();
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
@@ -60,7 +60,7 @@ public sealed class IntegrationWorkerRuntime : IIntegrationRuntimeExecutor, IInt
                 finally { _gate.Release(); }
                 return result;
             }
-            catch (WorkerOperationException failure) when (method is "inverter.read" or "inverter.history" or "socket.read" or "socket.inventory")
+            catch (WorkerOperationException failure) when (method is "inverter.read" or "inverter.history" or "socket.refresh" or "socket.read" or "socket.inventory")
             {
                 // Read failure is scoped to the requested device. Commands still require the uncertain-result path.
                 throw new IntegrationOperationException(failure.Kind);

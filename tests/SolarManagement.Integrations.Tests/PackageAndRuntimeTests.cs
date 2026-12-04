@@ -266,8 +266,10 @@ public sealed class PackageAndRuntimeTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync(runtime, fixture.Session(package.Identity, "two")));
         Assert.Equal(1100m, (await ReadAsync(runtime, session)).LoadPower.Value);
     }
-    [Fact]
-    public async Task UnavailableSocketDoesNotRetireHealthyDevicesOrNeighborAccount()
+    [Theory]
+    [InlineData("socket.read")]
+    [InlineData("socket.refresh")]
+    public async Task UnavailableSocketDoesNotRetireHealthyDevicesOrNeighborAccount(string method)
     {
         await using var fixture = await Fixture.CreateAsync();
         var package = await fixture.InstallAsync();
@@ -278,9 +280,9 @@ public sealed class PackageAndRuntimeTests
         Assert.Equal(1m, (await ReadAsync(runtime, neighbor)).BatterySoc.Value);
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var healthy = await runtime.InvokeAsync(session, "socket.read", IntegrationJson.Element(new { remoteId = "healthy" }), default);
+            var healthy = await runtime.InvokeAsync(session, method, IntegrationJson.Element(new { remoteId = "healthy" }), default);
             Assert.True(healthy.GetProperty("online").GetBoolean());
-            var failure = await Assert.ThrowsAsync<IntegrationOperationException>(() => runtime.InvokeAsync(session, "socket.read",
+            var failure = await Assert.ThrowsAsync<IntegrationOperationException>(() => runtime.InvokeAsync(session, method,
                 IntegrationJson.Element(new { remoteId = "unavailable" }), default));
             Assert.Equal("The integration rejected the operation.", failure.Message);
             // A retained process advances its own counter; restarting it would return one again.

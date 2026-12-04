@@ -2,7 +2,7 @@ using System.Text.Json;
 using SolarManagement.Integrations.Contracts;
 using SolarManagement.Integrations.WorkerSdk;
 
-await IntegrationWorkerHost.RunAsync("test.provider", ["test", "discover", "inverter.read", "socket.read", "socket.set", "socket.result", "oauth.begin", "oauth.complete"],
+await IntegrationWorkerHost.RunAsync("test.provider", ["test", "discover", "inverter.read", "socket.read", "socket.refresh", "socket.set", "socket.result", "oauth.begin", "oauth.complete"],
     config => new TestProvider(config));
 
 internal sealed class TestProvider(WorkerConfiguration configuration) : IIntegrationWorkerProvider
@@ -65,7 +65,7 @@ internal sealed class TestProvider(WorkerConfiguration configuration) : IIntegra
             Environment.GetEnvironmentVariable("SOLAR_WORKER_SECRET_TEST") is null, "connected", "Connected", account));
         if (method == "discover") return IntegrationJson.Element(new[] { new IntegrationDiscoveredDevice("same-id", "0", "socket", account, account,
             IntegrationJson.Element(new { capabilities = new { canSwitch = true, canMeasurePower = true } })) });
-        if (method == "socket.read")
+        if (method is "socket.read" or "socket.refresh")
         {
             if (parameters.TryGetProperty("failureKind", out var failureKind))
                 throw new IntegrationOperationException(Enum.Parse<IntegrationFailureKind>(failureKind.GetString()!));
