@@ -1,4 +1,4 @@
-import { reportingMonthWindow } from "../energy/energySelection";
+import { currentReportingMonth, reportingMonthWindow } from "../energy/energySelection";
 import type {
   Device, ExportSaleBucket, ExportSalesPeriod, ExportSalesResult, GridPurchaseRates,
   InverterData, Reading, Rule, RuleRunLog, Settings, SolarEstimateState, SolarHistoryPeriod, SolarHistoryResult, SolarSiteSettings
@@ -221,8 +221,9 @@ export function demoBalance(sales: ExportSalesResult, tariff: GridPurchaseRates)
       for (let at = midnight(day, sales.timeZoneId).getTime(); at < through && at <= asOf;
         day = addDays(day, 1), at = midnight(day, sales.timeZoneId).getTime()) {
         if (at < Date.parse(input.start)) continue;
-        const [year, month] = day.split("-").map(Number);
-        fees = (fees ?? 0) + tariff.monthlyFeePln / new Date(Date.UTC(year!, month!, 0)).getUTCDate();
+        const reportingStart = tariff.reportingMonthStartDay ?? 1;
+        if (reportingMonthWindow(currentReportingMonth(day, reportingStart), reportingStart).from === day)
+          fees = (fees ?? 0) + tariff.monthlyFeePln;
       }
     }
     const net = purchase !== null && fees !== null && input.estimatedDepositPln !== null
@@ -235,6 +236,9 @@ export function demoBalance(sales: ExportSalesResult, tariff: GridPurchaseRates)
   const { start, end, today, timeZoneId, contractStartDate, dataError, priceError, updatedAt } = sales;
   return { sales: { start, end, today, timeZoneId, contractStartDate, dataError, priceError, updatedAt },
     tariff, buckets: sales.buckets.map(sample), total: sample(sales),
+    fixedFeesDisplayPln: sales.request.period === 0
+      ? Date.parse(start) <= Date.parse(updatedAt ?? end) ? tariff.monthlyFeePln ?? null : null
+      : sample(sales).fixedFeesPln,
     configured: tariff.monthlyFeePln != null && tariff.pricePlnPerKwh != null };
 }
 

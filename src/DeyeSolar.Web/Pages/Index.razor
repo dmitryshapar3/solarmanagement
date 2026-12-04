@@ -24,7 +24,7 @@
     <div class="kpi-value" data-testid="today-energy-balance">@T.Number(_balance?.Total.NetPln ?? _balance?.Total.KnownNetPln)<small> PLN</small></div>
     <div class="toolbar"><span>@T["Purchased from grid"]</span><strong data-testid="today-purchased">@T.Number(_balance?.Total.PurchasedKwh) kWh</strong></div>
     <div class="toolbar"><span>@T["Purchase cost"]</span><strong>@T.Number(_balance?.Total.PurchasePln) PLN</strong></div>
-    <div class="toolbar"><span>@T["Fixed fees"]</span><strong>@T.Number(_balance?.Total.FixedFeesPln) PLN</strong></div>
+    <div class="toolbar"><span>@T["Monthly fixed fees, gross"]</span><strong>@T.Number(_balance?.FixedFeesDisplayPln) PLN</strong></div>
     @if (_balance is { Configured: false }) { <a href="/settings#purchase">@T["Add purchase rates to estimate your net cost."]</a> }
     <p class="caption">@(_balance?.Total.IsPartial == true ? T["Fixed fees accrued; energy includes covered hours only."] : T["Completed hours only"])</p>
     <a class="text-link" href="/energy/balance">@T["Energy balance"] →</a>

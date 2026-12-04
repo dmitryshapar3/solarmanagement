@@ -77,7 +77,7 @@ const balanceBucket: Check = v => {
 };
 const balance = object({
   sales: object({ start: date, end: date, today: str, timeZoneId: str, contractStartDate: str, dataError: nullable(str), priceError: nullable(str), updatedAt: nullable(date) }),
-  tariff: gridPurchase, buckets: array(balanceBucket), total: balanceBucket, configured: bool
+  tariff: gridPurchase, buckets: array(balanceBucket), total: balanceBucket, configured: bool, fixedFeesDisplayPln: optional(nullable(purchaseRate(Number.MAX_VALUE)))
 });
 const productionHour = object({ timestamp: date, actualKw: nullable(num), observedEnergyKwh: nullable(num), coveredSeconds: num, expectedSeconds: num,
   expectedKw: nullable(num), lowerKw: nullable(num), upperKw: nullable(num), partial: bool });

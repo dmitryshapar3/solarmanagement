@@ -58,7 +58,7 @@ export function BalanceView({ selection, onTodayResolved }: { selection: EnergyS
     <ErrorBanner message={resource.error ?? report.error} />
     <View style={{ gap: 8 }}><View style={{ flexDirection: "row", gap: 8 }}>
       <BalanceStat label="Purchased from grid" value={amount(total.purchasedKwh, "kWh")} detail={`${t("Purchase cost")}: ${amount(total.purchasePln, "PLN")}`} />
-      <BalanceStat label="Fixed fees" value={amount(total.fixedFeesPln, "PLN")} />
+      <BalanceStat label="Fixed fees" value={amount(data.fixedFeesDisplayPln === undefined ? total.fixedFeesPln : data.fixedFeesDisplayPln, "PLN")} />
     </View><View style={{ flexDirection: "row", gap: 8 }}>
       <BalanceStat label="Estimated deposit" value={amount(total.exportCreditPln, "PLN")} />
       <BalanceStat label="Estimated net cost" value={amount(net, "PLN")} detail={t(total.isPartial ? "Covered hours only" : "Completed hours only")} />
@@ -102,7 +102,7 @@ export function BalanceView({ selection, onTodayResolved }: { selection: EnergyS
       {sales.updatedAt ? <Text style={{ color: colors.ink3, fontSize: 13 }}>{t("Updated {0}", momentCaption(sales.updatedAt, sales.timeZoneId))}</Text> : null}
     </Card>
     {how ? <Card style={{ gap: 8 }}>
-      <Text style={{ color: colors.ink2 }}>{t("Purchase cost uses hourly net imports after the export contract starts. The monthly fixed fee is split equally across calendar days, and the full daily share is booked at local midnight.")}</Text>
+      <Text style={{ color: colors.ink2 }}>{t("The full monthly fee is booked at the start of the reporting period.")}</Text>
       <Text style={{ color: colors.ink2 }}>{t("This is an inverter-based estimate, not the amount due. The supplier applies the prosumer deposit to eligible energy charges, not distribution or fixed fees.")}</Text>
     </Card> : null}
   </>;

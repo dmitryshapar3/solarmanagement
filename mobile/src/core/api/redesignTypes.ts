@@ -6,7 +6,7 @@ export type EnergyBalanceBucket = {
 export type EnergyBalanceResponse = {
   sales: { start: string; end: string; today: string; timeZoneId: string; contractStartDate: string; dataError: string | null; priceError: string | null; updatedAt: string | null };
   tariff: import("./types").GridPurchaseRates;
-  buckets: EnergyBalanceBucket[]; total: EnergyBalanceBucket; configured: boolean;
+  buckets: EnergyBalanceBucket[]; total: EnergyBalanceBucket; configured: boolean; fixedFeesDisplayPln?: number | null;
 };
 
 export type ProductionHour = { timestamp: string; actualKw: number | null; observedEnergyKwh: number | null; coveredSeconds: number; expectedSeconds: number; expectedKw: number | null; lowerKw: number | null; upperKw: number | null; partial: boolean };

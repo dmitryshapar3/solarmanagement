@@ -85,7 +85,7 @@ export function DashboardScreen() {
           </View>
           {balance.data?.configured === false ? <Text style={{ fontSize: 13, color: colors.ink2 }}>{t("Add purchase rates to estimate your net cost.")}</Text> : null}
           {balance.data?.total.isPartial ? <Text style={{ fontSize: 13, color: colors.warningText }}>{t("Covered hours only")}</Text> : null}
-          {balance.data ? <Text style={{ fontSize: 13, color: colors.ink2 }}>{t("Fixed fees")}: {amount(balance.data.total.fixedFeesPln, "PLN")}</Text> : null}
+          {balance.data ? <Text style={{ fontSize: 13, color: colors.ink2 }}>{t("Monthly fixed fees, gross")}: {amount(balance.data.fixedFeesDisplayPln === undefined ? balance.data.total.fixedFeesPln : balance.data.fixedFeesDisplayPln, "PLN")}</Text> : null}
         </Card>
       </Pressable>
       <ErrorBanner message={balance.error} />

@@ -20,7 +20,7 @@ public sealed class EnergyBalanceTests
         Assert.Equal(2.6m, row.PurchasedKwh);
         Assert.Equal(5.2m, row.PurchasePln);
         Assert.Equal(2.46m, row.ExportCreditPln);
-        Assert.Equal(5.2m + 1m - 2.46m, row.NetPln!.Value, 12);
+        Assert.Equal(5.2m + 31m - 2.46m, row.NetPln!.Value, 12);
     }
 
     [Fact]
@@ -34,9 +34,9 @@ public sealed class EnergyBalanceTests
         Assert.Equal(1, row.ValuedHours);
         Assert.Equal(4m, row.PurchasePln);
         Assert.Equal(0m, row.ExportCreditPln);
-        Assert.Equal(1m, row.FixedFeesPln);
+        Assert.Equal(31m, row.FixedFeesPln);
         Assert.Null(row.NetPln);
-        Assert.Equal(5m, row.KnownNetPln);
+        Assert.Equal(35m, row.KnownNetPln);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class EnergyBalanceTests
     }
 
     [Fact]
-    public void DSTRepeatedHourKeepsDistinctMeterDataAndEqualDailyFee()
+    public void DSTRepeatedHourKeepsDistinctMeterDataWithoutRepeatingMonthlyFee()
     {
         var first = new DateTimeOffset(2026, 10, 24, 22, 0, 0, TimeSpan.Zero);
         var day = Source(first, first.AddHours(25), Enumerable.Range(0, 25).Select(n => Hour(first.AddHours(n), 1, 0, 0)).ToArray())
@@ -74,8 +74,9 @@ public sealed class EnergyBalanceTests
         var result = EnergyBalanceCalculator.Calculate(day, Tariff);
         Assert.Equal(25, result.Total.ExpectedHours);
         Assert.Equal(25m, result.Total.PurchasedKwh);
-        Assert.Equal(1m, result.Total.FixedFeesPln!.Value, 12);
-        Assert.Equal(1m, result.Buckets[0].FixedFeesPln);
+        Assert.Equal(0m, result.Total.FixedFeesPln);
+        Assert.Equal(31m, result.FixedFeesDisplayPln);
+        Assert.Equal(0m, result.Buckets[0].FixedFeesPln);
         Assert.All(result.Buckets.Skip(1), bucket => Assert.Equal(0m, bucket.FixedFeesPln));
         var repeated = result.Buckets.Where(bucket => TimeZoneInfo.ConvertTime(bucket.Start,
             TimeZoneInfo.FindSystemTimeZoneById(day.TimeZoneId)).Hour == 2).ToArray();
@@ -84,7 +85,7 @@ public sealed class EnergyBalanceTests
     }
 
     [Fact]
-    public void FixedFeeUsesCalendarMonthsWithinAShiftedReportingWindow()
+    public void FixedFeeUsesConfiguredReportingBoundaryRatherThanCalendarMonth()
     {
         var first = new DateTimeOffset(2026, 10, 30, 23, 0, 0, TimeSpan.Zero);
         var source = Source(first, first.AddDays(30), []) with
@@ -93,9 +94,11 @@ public sealed class EnergyBalanceTests
             TimeZoneId = "Europe/Warsaw", UpdatedAt = first.AddDays(1).AddHours(12).AddMinutes(59),
             Buckets = Enumerable.Range(0, 30).Select(i => ExportSalesCalculator.Aggregate(first.AddDays(i), first.AddDays(i + 1), [])).ToArray()
         };
-        var row = EnergyBalanceCalculator.Calculate(source, Tariff).Total;
-        Assert.Equal(36, row.ExpectedHours);
-        Assert.Equal(1m + 31m / 30m, row.FixedFeesPln!.Value, 12);
+        var result = EnergyBalanceCalculator.Calculate(source, Tariff with { ReportingMonthStartDay = 31 });
+        Assert.Equal(36, result.Total.ExpectedHours);
+        Assert.Equal(31m, result.Total.FixedFeesPln);
+        Assert.Equal(31m, result.Buckets[0].FixedFeesPln);
+        Assert.Equal(0m, result.Buckets[1].FixedFeesPln);
     }
 
     [Theory]
@@ -108,8 +111,9 @@ public sealed class EnergyBalanceTests
         { TimeZoneId = "Europe/Warsaw", UpdatedAt = midnight.AddMinutes(minutes) };
         var result = EnergyBalanceCalculator.Calculate(source, Tariff);
         Assert.Equal(0, result.Total.ExpectedHours);
-        Assert.Equal(1m, result.Total.FixedFeesPln);
-        Assert.Equal(1m, result.Buckets[0].FixedFeesPln);
+        Assert.Equal(31m, result.Total.FixedFeesPln);
+        Assert.Equal(31m, result.FixedFeesDisplayPln);
+        Assert.Equal(31m, result.Buckets[0].FixedFeesPln);
         Assert.All(result.Buckets.Skip(1), bucket => Assert.Null(bucket.FixedFeesPln));
         Assert.Null(result.Total.NetPln);
         Assert.Null(result.Total.KnownNetPln);
@@ -117,7 +121,7 @@ public sealed class EnergyBalanceTests
     }
 
     [Fact]
-    public void SpringDstWeekPaysEachLocalDayOnceAndDoesNotBookFutureDays()
+    public void SpringDstWeekDoesNotPostNextMonthsFeeBeforeItsBoundary()
     {
         var start = new DateTimeOffset(2026, 3, 25, 23, 0, 0, TimeSpan.Zero);
         DateTimeOffset Day(int day) => start.AddDays(day).AddHours(day > 3 ? -1 : 0);
@@ -129,9 +133,9 @@ public sealed class EnergyBalanceTests
         };
         var result = EnergyBalanceCalculator.Calculate(source, Tariff);
         Assert.Equal(23, result.Buckets[3].ExpectedHours);
-        Assert.Equal(1m, result.Buckets[3].FixedFeesPln);
-        Assert.Equal(6m, result.Total.FixedFeesPln);
-        Assert.Equal(10m, result.Total.KnownNetPln);
+        Assert.Equal(0m, result.Buckets[3].FixedFeesPln);
+        Assert.Equal(0m, result.Total.FixedFeesPln);
+        Assert.Equal(4m, result.Total.KnownNetPln);
         Assert.Null(result.Total.NetPln);
         Assert.Null(result.Buckets[6].FixedFeesPln);
     }
@@ -140,7 +144,7 @@ public sealed class EnergyBalanceTests
     public void ExportCanProduceNegativeModelBalanceWithoutCreatingAPayout()
     {
         var row = EnergyBalanceCalculator.Calculate(Source(Start, Start.AddHours(1),
-            [Hour(Start, 0, 5, 6)]), Tariff).Total;
+            [Hour(Start, 0, 5, 60)]), Tariff).Total;
         Assert.Equal(0m, row.PurchasedKwh);
         Assert.True(row.NetPln < 0);
     }

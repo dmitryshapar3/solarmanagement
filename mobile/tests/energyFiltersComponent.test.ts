@@ -286,12 +286,13 @@ test("native tabs reuse the shifted Month label for Production, Export and Balan
   } finally { await close(renderer); }
 });
 
-test("offline example books the full fixed share before the first Warsaw hour completes", () => {
+test("offline example books the full monthly fee before the first Warsaw hour completes", () => {
   const source = demoSales("Day", "2026-10-01", new Date("2026-09-30T22:01:00Z"), "Europe/Warsaw");
   const data = demoBalance(source, { monthlyFeePln: 31, pricePlnPerKwh: 1 });
   assert.equal(data.total.expectedHours, 0);
-  assert.equal(data.total.fixedFeesPln, 1);
+  assert.equal(data.total.fixedFeesPln, 31);
+  assert.equal(data.fixedFeesDisplayPln, 31);
   assert.equal(data.total.netPln, null);
-  assert.equal(data.buckets[0]?.fixedFeesPln, 1);
+  assert.equal(data.buckets[0]?.fixedFeesPln, 31);
   assert.equal(data.buckets[1]?.fixedFeesPln, null);
 });

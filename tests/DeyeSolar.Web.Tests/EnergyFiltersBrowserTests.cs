@@ -169,6 +169,13 @@ public sealed class EnergyFiltersBrowserTests
             Assert.False(root.GetProperty("sales").TryGetProperty("hours", out _));
             Assert.InRange(root.GetProperty("buckets").GetArrayLength(), 28, 31);
         }
+        var daily = await context.APIRequest.GetAsync(app.Address + "/api/energy/balance?period=Day&date=" + previousMonth + "-04");
+        Assert.True(daily.Ok);
+        using (var json = JsonDocument.Parse(await daily.TextAsync()))
+        {
+            Assert.Equal(31m, json.RootElement.GetProperty("fixedFeesDisplayPln").GetDecimal());
+            Assert.Equal(0m, json.RootElement.GetProperty("total").GetProperty("fixedFeesPln").GetDecimal());
+        }
         var invalid = await context.APIRequest.GetAsync(app.Address + "/api/energy/balance?period=Custom&from=2025-01-01&through=2026-12-01");
         Assert.Equal(400, invalid.Status);
         await using var anonymous = await playwright.APIRequest.NewContextAsync();

@@ -15,6 +15,7 @@ public sealed record EnergyBalanceBucket(DateTimeOffset Start, DateTimeOffset En
 public sealed record EnergyBalanceResult(ExportSalesResult Sales, GridPurchaseOptions Tariff,
     IReadOnlyList<EnergyBalanceBucket> Buckets, EnergyBalanceBucket Total)
 {
+    public decimal? FixedFeesDisplayPln { get; init; }
     public bool Configured => Tariff.MonthlyFeePln.HasValue && Tariff.PricePlnPerKwh.HasValue;
 }
 
@@ -47,8 +48,19 @@ public static class EnergyBalanceCalculator
         }
         var contractStart = Midnight(source.ContractStartDate);
 
+        var reportingStart = tariff.GetReportingMonthStartDay();
+        DateOnly LocalDate(DateTimeOffset date) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(date, zone).DateTime);
+        var startsOn = LocalDate(source.Start);
+        var anchor = ReportingMonthRange.AnchorContaining(startsOn, reportingStart);
+        var containingStart = ReportingMonthRange.ForAnchor(anchor, reportingStart).First;
         var measured = source.Buckets.Select(bucket => Read(bucket.Start, bucket.End)).ToArray();
-        return new(source, tariff, measured, Combine(source.Start, source.End, measured));
+        var total = Combine(source.Start, source.End, measured);
+        // Daily cards show the charge already booked for their reporting month. The ledger,
+        // interval totals, and CSV still count that charge only once at its actual posting time.
+        var display = source.Request.Period == ExportSalesPeriod.Day
+            ? source.Start <= asOf && Midnight(containingStart) <= asOf ? tariff.MonthlyFeePln : null
+            : total.FixedFeesPln;
+        return new(source, tariff, measured, total) { FixedFeesDisplayPln = display };
 
         EnergyBalanceBucket Read(DateTimeOffset start, DateTimeOffset end)
         {
@@ -77,15 +89,16 @@ public static class EnergyBalanceCalculator
                 if (tariff.PricePlnPerKwh is { } rate)
                     knownVariableNet += billable * rate - effectiveCredit;
             }
-            // Post the whole calendar-day share in the local midnight bucket, even
-            // before a meter hour completes. Neither DST nor the report window moves it.
+            // Book each reporting month once, at its first local midnight, independent of meter coverage.
             decimal? fees = null;
             if (tariff.MonthlyFeePln is { } monthly)
             {
                 if (expected > 0) fees = 0;
-                var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start, zone).DateTime);
-                for (var at = Midnight(day); at < end && at <= asOf; at = Midnight(day = day.AddDays(1)))
-                    if (at >= start) fees = (fees ?? 0) + monthly / DateTime.DaysInMonth(day.Year, day.Month);
+                var month = ReportingMonthRange.AnchorContaining(LocalDate(start), reportingStart);
+                for (var at = Midnight(ReportingMonthRange.ForAnchor(month, reportingStart).First);
+                    at < end && at <= asOf;
+                    at = Midnight(ReportingMonthRange.ForAnchor(month = month.AddMonths(1), reportingStart).First))
+                    if (at >= start) fees = (fees ?? 0) + monthly;
             }
             return Make(start, end, expected, observed, valued, observed == 0 ? null : gross,
                 observed == 0 ? null : purchased, observed == 0 ? null : purchased * tariff.PricePlnPerKwh,
