@@ -97,16 +97,27 @@ class TestBridge(unittest.TestCase):
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()
                 try:
-                    def send(method, path, key, data=None):
+                    def send(method, path, key, data=None, chunked=False):
                         with socket.socket(socket.AF_UNIX) as sock:
                             sock.connect(filename)
                             encoded = json.dumps(data).encode() if data is not None else b""
+                            if chunked:
+                                framing = "Transfer-Encoding: chunked"
+                                parts = [encoded[:9], encoded[9:]]
+                                encoded = b"".join(f"{len(part):x}\r\n".encode() + part + b"\r\n" for part in parts) + b"0\r\n\r\n"
+                            else:
+                                framing = f"Content-Length: {len(encoded)}"
                             wire = (f"{method} {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {key}\r\n"
-                                    f"Content-Length: {len(encoded)}\r\nConnection: close\r\n\r\n").encode()
+                                    f"{framing}\r\nConnection: close\r\n\r\n").encode()
                             sock.sendall(wire + encoded)
                             with sock.makefile("rb") as stream:
                                 raw = stream.read()
                             return int(raw.split(b" ", 2)[1])
+                    with patch.object(relay, "refresh", return_value=mock_state) as refresh:
+                        self.assertEqual(send("POST", "/refresh", "wrong", {"deviceId": ID}, True), 401)
+                        self.assertEqual(send("POST", "/refresh", "test-key", {"deviceId": CMD}, True), 400)
+                        self.assertEqual(send("POST", "/refresh", "test-key", {"deviceId": ID}, True), 200)
+                        refresh.assert_called_once_with()
                     self.assertEqual(send("GET", "/state", "wrong"), 401)
                     self.assertEqual(send("GET", "/state", "test-key"), 200)
                     self.assertEqual(send("GET", "/api/states", "test-key"), 404)

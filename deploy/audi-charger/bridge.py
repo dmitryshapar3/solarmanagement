@@ -229,6 +229,39 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError, KeyError, TypeError):
             self.respond(503, {"error": "telemetry_unavailable"})
 
+    def read_body(self):
+        lengths = self.headers.get_all("Content-Length") or []
+        encodings = self.headers.get_all("Transfer-Encoding") or []
+        if not encodings:
+            if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,4}", lengths[0]):
+                raise ValueError("Invalid request length.")
+            length = int(lengths[0])
+            if not 1 <= length <= 1024:
+                raise ValueError("Invalid request length.")
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError("Incomplete request body.")
+            return body
+        if lengths or len(encodings) != 1 or encodings[0].lower() != "chunked":
+            raise ValueError("Invalid request framing.")
+        body = bytearray()
+        for _ in range(32):
+            line = self.rfile.readline(16)
+            if not re.fullmatch(rb"[0-9A-Fa-f]{1,4}\r\n", line):
+                raise ValueError("Invalid chunk length.")
+            length = int(line[:-2], 16)
+            if not length:
+                if not body or self.rfile.read(2) != b"\r\n":
+                    raise ValueError("Invalid final chunk.")
+                return bytes(body)
+            if len(body) + length > 1024:
+                raise ValueError("Request body too large.")
+            chunk = self.rfile.read(length)
+            if len(chunk) != length or self.rfile.read(2) != b"\r\n":
+                raise ValueError("Invalid chunk framing.")
+            body.extend(chunk)
+        raise ValueError("Too many chunks.")
+
     def do_POST(self):
         if not self.authorized():
             return
@@ -236,10 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(404, {"error": "not_found"})
             return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 1 <= length <= 1024:
-                raise ValueError
-            body = json.loads(self.rfile.read(length))
+            body = json.loads(self.read_body())
             if body["deviceId"] != self.server.ha.bridge_id:
                 raise ValueError
             if self.path != "/refresh":
