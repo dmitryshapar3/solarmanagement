@@ -14,7 +14,9 @@ public static class SocketOperationalStatus
             if (audi && data.OperationalErrorCode == "audi_charging_error") return ("error", "audi_charging_error");
             if (data.OperationalErrorCode == "device_reported_error") return ("error", "device_reported_error");
         }
-        var sampled = data.PowerObservedAt ?? data.ObservedAt;
+        // Some plugs return power in a direct status response but do not expose a device sample timestamp.
+        // Use the time of that response for display only, never for idle-off or charging commands.
+        var sampled = data.PowerObservedAt ?? data.ObservedAt ?? (audi ? (DateTimeOffset?)null : data.ReceivedAt);
         if (sampled is null || !IsFresh(sampled.Value, now)) return ("unknown", null);
         return data.CurrentPowerWatts switch
         {

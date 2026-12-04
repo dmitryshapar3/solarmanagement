@@ -24,6 +24,16 @@ public sealed class SocketOperationalStatusTests
     }
 
     [Fact]
+    public void FreshDirectPlugReadCanShowLoadWithoutAnExactMeterTimestamp()
+    {
+        var sample = new ProviderSocketTelemetry("test", null, true, true, 250, null, Now);
+        Assert.Equal(("active", (string?)null), SocketOperationalStatus.Assess("shelly.cloud", sample, Now));
+        Assert.Equal(("idle", (string?)null), SocketOperationalStatus.Assess("shelly.cloud", sample with { CurrentPowerWatts = 0 }, Now));
+        Assert.Equal(("unknown", (string?)null), SocketOperationalStatus.Assess("audi.charger", sample, Now));
+        Assert.Equal(("unknown", (string?)null), SocketOperationalStatus.Assess("shelly.cloud", sample, Now.AddMinutes(11)));
+    }
+
+    [Fact]
     public void ExplicitFreshAllowlistedFaultTakesPrecedenceOverPower()
     {
         var sample = new ProviderSocketTelemetry("test", null, null, true, 500, Now, Now)

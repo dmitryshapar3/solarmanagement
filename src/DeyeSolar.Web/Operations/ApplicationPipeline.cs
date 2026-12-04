@@ -55,7 +55,7 @@ public static class ApplicationPipeline
         app.MapRazorPages();
         app.Map("/api/{**path}", UnknownApiAsync)
             .WithOrder(int.MaxValue - 1).WithMetadata(new UnknownApiEndpoint()).AllowAnonymous();
-        app.MapFallbackToPage("/_Host");
+        app.MapFallbackToPage("/_Host").RequireAuthorization();
     }
 
     private static Task UnknownApiAsync(HttpContext context)
