@@ -2726,5 +2726,7 @@
   "Refresh device status": "Cihaz durumunu yenile",
   "Device status refreshed.": "Cihaz durumu güncellendi.",
   "Device status could not be refreshed.": "Cihaz durumu yenilenemedi.",
-  "Device status is temporarily unavailable.": "Cihaz durumu geçici olarak kullanılamıyor."
+  "Device status is temporarily unavailable.": "Cihaz durumu geçici olarak kullanılamıyor.",
+  "Load active": "Yük etkin",
+  "Device reported an error": "Cihaz bir hata bildirdi"
 }

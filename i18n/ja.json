@@ -2726,5 +2726,7 @@
   "Refresh device status": "デバイスの状態を更新",
   "Device status refreshed.": "デバイスの状態を更新しました。",
   "Device status could not be refreshed.": "デバイスの状態を更新できませんでした。",
-  "Device status is temporarily unavailable.": "デバイスの状態は一時的に取得できません。"
+  "Device status is temporarily unavailable.": "デバイスの状態は一時的に取得できません。",
+  "Load active": "負荷あり",
+  "Device reported an error": "デバイスからエラーが報告されました"
 }

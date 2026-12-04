@@ -2726,5 +2726,7 @@
   "Refresh device status": "Apparaatstatus vernieuwen",
   "Device status refreshed.": "Apparaatstatus vernieuwd.",
   "Device status could not be refreshed.": "De apparaatstatus kon niet worden vernieuwd.",
-  "Device status is temporarily unavailable.": "De apparaatstatus is tijdelijk niet beschikbaar."
+  "Device status is temporarily unavailable.": "De apparaatstatus is tijdelijk niet beschikbaar.",
+  "Load active": "Belasting actief",
+  "Device reported an error": "Het apparaat heeft een fout gemeld"
 }

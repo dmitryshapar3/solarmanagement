@@ -120,12 +120,13 @@ public sealed class AudiChargerProvider : IIntegrationWorkerProvider
             fresh ? state.ObservedAt : null, now)
         {
             // The aggregate car timestamp is not an exact timestamp for a watts sample.
+            OperationalErrorCode = fresh && state.ErrorCode == "audi_charging_error" ? state.ErrorCode : null,
             PowerObservedAt = null
         };
     }
 
     public ValueTask DisposeAsync() { _http.Dispose(); return ValueTask.CompletedTask; }
     public sealed record BridgeState(string DeviceId, bool? PluggedIn, bool? Charging, int? PowerWatts,
-        int? BatteryPercent, int? TargetPercent, DateTimeOffset? ObservedAt, bool? Online = null);
+        int? BatteryPercent, int? TargetPercent, DateTimeOffset? ObservedAt, bool? Online = null, string? ErrorCode = null);
     private sealed record BridgeResult(string Status, BridgeState? State);
 }

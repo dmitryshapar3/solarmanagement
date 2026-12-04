@@ -18,6 +18,8 @@ public sealed record SocketState(SocketId DeviceId, SwitchState Power, Reachabil
     Watts? CurrentPower, DateTimeOffset? ObservedAt, DateTimeOffset ReceivedAt)
 {
     public DateTimeOffset? PowerObservedAt { get; init; }
+    public string? OperationalStatus { get; init; }
+    public string? OperationalErrorCode { get; init; }
 }
 public sealed record SetSocketPowerCommand(SocketCommandId CommandId, SwitchState DesiredState);
 public sealed record SocketCommandResult(SocketCommandId CommandId, SocketCommandStatus Status,

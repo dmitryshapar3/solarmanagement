@@ -1,4 +1,5 @@
 using DeyeSolar.Web.Data;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using SolarManagement.Integrations.Contracts;
 using SolarManagement.SmartSockets.Contracts;
@@ -8,8 +9,9 @@ namespace DeyeSolar.Web.Integrations;
 
 /// <summary>Reads and validates physical state independently of command intent and acknowledgement.</summary>
 internal sealed class SocketObservationReader(IIntegrationRuntimeExecutor executor, SocketBindingSessionGuard bindings,
-    ISocketAccessPolicy access, TimeProvider clock, IDbContextFactory<DeyeSolarDbContext>? history = null)
+    ISocketAccessPolicy access, TimeProvider clock, IDbContextFactory<DeyeSolarDbContext>? history = null, ILogger? logger = null)
 {
+    private readonly ConcurrentDictionary<Guid, string> _activeFaults = new();
     public async Task<SocketState> ReadAsync(IntegrationDeviceBindingEntity binding, IntegrationSession expected, CancellationToken ct, bool forceRefresh = false)
     {
         await access.EnsureAsync(ct);
@@ -45,10 +47,19 @@ internal sealed class SocketObservationReader(IIntegrationRuntimeExecutor execut
                 await db.SaveChangesAsync(ct);
             }
         }
+        var (status, error) = SocketOperationalStatus.Assess(session.Package.ProviderId, data, clock.GetUtcNow());
+        if (error is not null && _activeFaults.TryAdd(binding.Id, error))
+            logger?.LogWarning("Device {DeviceId} ({ProviderId}) reported {DeviceErrorCode} at {ObservedAt}",
+                binding.Id, session.Package.ProviderId, error, data.ObservedAt);
+        else if (error is null && status is "charging" or "active" or "idle")
+            _activeFaults.TryRemove(binding.Id, out _);
+
         return new(new(binding.Id), data.IsOn is null ? SwitchState.Unknown : data.IsOn.Value ? SwitchState.On : SwitchState.Off,
             data.Online is null ? Reachability.Unknown : data.Online.Value ? Reachability.Online : Reachability.Offline,
             data.CurrentPowerWatts is { } watts ? new Watts(watts) : null, data.ObservedAt, clock.GetUtcNow())
         {
+            OperationalStatus = status,
+            OperationalErrorCode = error,
             PowerObservedAt = data.CurrentPowerWatts.HasValue && data.PowerObservedAt is { } measured
                 && measured >= DateTimeOffset.UnixEpoch && measured <= clock.GetUtcNow() ? measured : null
         };

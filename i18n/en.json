@@ -2726,5 +2726,7 @@
   "Refresh device status": "Refresh device status",
   "Device status refreshed.": "Device status refreshed.",
   "Device status could not be refreshed.": "Device status could not be refreshed.",
-  "Device status is temporarily unavailable.": "Device status is temporarily unavailable."
+  "Device status is temporarily unavailable.": "Device status is temporarily unavailable.",
+  "Load active": "Load active",
+  "Device reported an error": "Device reported an error"
 }

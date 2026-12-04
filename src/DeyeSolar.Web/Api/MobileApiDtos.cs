@@ -57,7 +57,11 @@ public sealed record DeviceDto(
     int? CurrentPowerW,
     string? CloudName = null,
     string? LocalName = null,
-    bool StateKnown = false);
+    bool StateKnown = false)
+{
+    public string? OperationalStatus { get; init; }
+    public string? OperationalErrorCode { get; init; }
+}
 
 public sealed record DeviceListResponse(
     IReadOnlyList<DeviceDto> Devices,
@@ -204,7 +208,8 @@ public static class MobileApiMappings
             device.Category,
             device.Online,
             device.IsOn,
-            device.CurrentPowerW, StateKnown: device.StateKnown == true);
+            device.CurrentPowerW, StateKnown: device.StateKnown == true)
+        { OperationalStatus = device.OperationalStatus, OperationalErrorCode = device.OperationalErrorCode };
 
     public static RuleSummaryDto ToSummaryDto(this TriggerRule rule)
         => new(

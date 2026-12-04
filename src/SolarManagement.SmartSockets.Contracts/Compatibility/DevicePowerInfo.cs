@@ -11,4 +11,6 @@ public record DevicePowerInfo(
 {
     // An additive property preserves the existing constructor used by provider packages.
     public string? CloudName { get; init; }
+    public string? OperationalStatus { get; init; }
+    public string? OperationalErrorCode { get; init; }
 }

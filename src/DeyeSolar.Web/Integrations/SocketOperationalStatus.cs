@@ -1,0 +1,33 @@
+using SolarManagement.Integrations.Contracts;
+using SolarManagement.SmartSockets.Contracts;
+
+namespace DeyeSolar.Web.Integrations;
+
+public static class SocketOperationalStatus
+{
+    public static (string Status, string? ErrorCode) Assess(string providerId, ProviderSocketTelemetry data, DateTimeOffset now)
+    {
+        if (data.Online != true) return ("unknown", null);
+        var audi = providerId == "audi.charger";
+        if (data.ObservedAt is { } reported && IsFresh(reported, now))
+        {
+            if (audi && data.OperationalErrorCode == "audi_charging_error") return ("error", "audi_charging_error");
+            if (data.OperationalErrorCode == "device_reported_error") return ("error", "device_reported_error");
+        }
+        var sampled = data.PowerObservedAt ?? data.ObservedAt;
+        if (sampled is null || !IsFresh(sampled.Value, now)) return ("unknown", null);
+        return data.CurrentPowerWatts switch
+        {
+            > 0 => (audi ? "charging" : "active", null),
+            0 when !audi || data.IsOn is false => ("idle", null),
+            _ => ("unknown", null)
+        };
+    }
+
+    public static int? VisibleWatts(SocketState state, DateTimeOffset now) =>
+        state.Reachability == Reachability.Online && ((state.PowerObservedAt ?? state.ObservedAt) is not { } sampled
+            || IsFresh(sampled, now)) ? state.CurrentPower?.Value : null;
+
+    private static bool IsFresh(DateTimeOffset sample, DateTimeOffset now) =>
+        sample <= now && now - sample <= TimeSpan.FromMinutes(10);
+}

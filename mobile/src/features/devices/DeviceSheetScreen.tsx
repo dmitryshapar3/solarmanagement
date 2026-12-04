@@ -10,13 +10,13 @@ import type { RootStackParamList } from "../../application/navigationTypes";
 import type { IntegrationConfiguration, IntegrationSourceInverter, RuleConflictChoice } from "../../core/api/IntegrationApi";
 import type { DeviceHistory } from "../../core/api/redesignTypes";
 import { AppButton, Banner, Card, DataRow, ErrorBanner, Group, Header, IconButton, LoadingState, NavigationRow, Screen, SectionTitle, SegmentedControl, TextField, ThemedText as Text } from "../../core/components";
-import { formatDateTime, formatWatts } from "../../core/format";
+import { formatDateTime } from "../../core/format";
 import { useTheme } from "../../ui/theme/ThemeProvider";
 import { useFocusedResource } from "../energy/useFocusedResource";
 import { useSocketCommandActions } from "./useSocketCommandActions";
 import { SocketCommandNotice } from "./SocketCommandNotice";
 import { ManualOverrideSheet } from "./ManualOverrideSheet";
-import { deviceStateLabel } from "./DeviceRow";
+import { DeviceStatus } from "./DeviceStatus";
 
 export function durationCaption(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return "—";
@@ -82,7 +82,7 @@ export function DeviceSheetScreen({ route, navigation }: NativeStackScreenProps<
       <Text style={{ color: colors.ink2, fontSize: 13 }}>{details.providerDisplayName ?? t("Provider unavailable")}</Text>
       <View style={{ flexDirection: "row", gap: 8 }}><View style={{ flex: 1 }}><AppButton label="Off" variant={device?.stateKnown && !device.isOn ? "sun" : "quiet"} disabled={disabled} loading={commands.busy(id) === "off"} onPress={() => requestSwitch(false)} /></View><View style={{ flex: 1 }}><AppButton label="On" icon={PlugZap} variant={device?.stateKnown && device.isOn ? "sun" : "quiet"} disabled={disabled} loading={commands.busy(id) === "on"} onPress={() => requestSwitch(true)} /></View></View>
       {canRefresh ? <AppButton label="Refresh device" icon={RefreshCw} variant="quiet" compact disabled={actions.busy !== null || busy} loading={actions.busy === "refresh"} onPress={() => void refreshDevice()} /> : null}
-      <Text style={{ color: colors.ink2 }}>{device ? t(deviceStateLabel(device)) : t("Unknown")}{device?.currentPowerW !== null && device?.currentPowerW !== undefined ? ` · ${formatWatts(device.currentPowerW)}` : ""}</Text>
+      <DeviceStatus device={device} sending={busy} />
       <Text style={{color:colors.ink3,fontSize:13}}>{t("If an enabled automation controls this device, switching by hand offers pause or just this once.")}</Text>{device?.stateKnown && device.isOn && resource.data?.history?.intervals.at(-1)?.isOn===true ? <Text style={{color:colors.ink2,fontSize:13}}>{t("Latest observed on interval began {0}",formatDateTime(resource.data!.history!.intervals.at(-1)!.from))}</Text> : null}
       {details.lastConfirmedSwitch ? <Text style={{ color: colors.ink2, fontSize: 13 }}>{t("Provider acknowledged at {0}", formatDateTime(details.lastConfirmedSwitch))}</Text> : null}
       {isDemo ? <Banner>{t("Switching is turned off in the demo.")}</Banner> : null}

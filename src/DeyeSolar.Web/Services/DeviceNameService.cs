@@ -100,6 +100,7 @@ public sealed class DeviceNameService(IDeviceLabelStore store, DeviceStatusSnaps
         var cloudName = device.CloudName ?? device.Name;
         var hostName = device.CloudName is not null && device.Name != cloudName ? device.Name : null;
         return new(device.Id, name ?? device.Name, device.Category, device.Online, device.IsOn, device.CurrentPowerW,
-            CloudName: cloudName, LocalName: name ?? hostName, StateKnown: device.StateKnown == true);
+            CloudName: cloudName, LocalName: name ?? hostName, StateKnown: device.StateKnown == true)
+        { OperationalStatus = device.OperationalStatus, OperationalErrorCode = device.OperationalErrorCode };
     }
 }

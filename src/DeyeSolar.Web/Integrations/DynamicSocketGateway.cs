@@ -19,13 +19,15 @@ public sealed class DynamicSocketGateway : ISmartSocketCatalog, ISocketCommandTr
     private readonly SocketCommandLifecycle _commands;
     private readonly SocketInventoryReader _inventory;
     private readonly TimeProvider _clock;
+    private readonly DeyeSolar.Domain.Services.DeviceStatusSnapshot? _snapshot;
     public DynamicSocketGateway(IIntegrationRegistry registry, IIntegrationRuntimeExecutor executor,
-        IDbContextFactory<DeyeSolarDbContext> factory, TimeProvider clock, IBillingAccessReader? billing = null)
+        IDbContextFactory<DeyeSolarDbContext> factory, TimeProvider clock, IBillingAccessReader? billing = null, ILogger<DynamicSocketGateway>? logger = null, DeyeSolar.Domain.Services.DeviceStatusSnapshot? snapshot = null)
     {
         _clock = clock;
+        _snapshot = snapshot;
         ISocketAccessPolicy access = billing is null ? UnrestrictedSocketAccessForTests.Instance : new BillingSocketAccessPolicy(factory, billing);
         var bindings = new SocketBindingSessionGuard(registry);
-        var observations = new SocketObservationReader(executor, bindings, access, clock);
+        var observations = new SocketObservationReader(executor, bindings, access, clock, logger: logger);
         _commands = new(registry, executor, factory, clock, access, observations, bindings);
         _inventory = new(registry, this, access, clock);
         _commands.CommandCompleted += _inventory.Invalidate;
@@ -50,7 +52,22 @@ public sealed class DynamicSocketGateway : ISmartSocketCatalog, ISocketCommandTr
             }
             else if (_manualRefresh.TryAdd(id, now)) break;
         }
-        try { return await _commands.RefreshForUserAsync(id, userId, ct); }
+        var oldEpoch = _snapshot?.Epoch;
+        try
+        {
+            var state = await _commands.RefreshForUserAsync(id, userId, ct);
+            if (oldEpoch is { } epoch)
+                _snapshot!.TryUpdateDevice(id.Value.ToString("D"), current => current with
+                {
+                    Online = state.Reachability == Reachability.Online,
+                    StateKnown = DeyeSolar.Web.Components.Ui.DevicePresentation.IsKnown(state, _clock.GetUtcNow()),
+                    IsOn = state.Power == SwitchState.On,
+                    CurrentPowerW = SocketOperationalStatus.VisibleWatts(state, _clock.GetUtcNow()),
+                    OperationalStatus = state.OperationalStatus,
+                    OperationalErrorCode = state.OperationalErrorCode
+                }, epoch);
+            return state;
+        }
         finally { _inventory.Invalidate(); }
     }
 

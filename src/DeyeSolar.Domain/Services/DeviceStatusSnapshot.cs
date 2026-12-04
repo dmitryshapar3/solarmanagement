@@ -27,6 +27,17 @@ public class DeviceStatusSnapshot
         lock (_sync) { _current = devices; _lastUpdated = DateTimeOffset.UtcNow; }
         OnDataUpdated?.Invoke();
     }
+    public bool TryUpdateDevice(string id, Func<DevicePowerInfo, DevicePowerInfo> update, long expectedEpoch)
+    {
+        lock (_sync)
+        {
+            if (_epoch != expectedEpoch || _current is null || !_current.Any(d => d.Id == id)) return false;
+            _current = _current.Select(d => d.Id == id ? update(d) : d).ToArray();
+        }
+        OnDataUpdated?.Invoke();
+        return true;
+    }
+
     public bool TryUpdate(IReadOnlyList<DevicePowerInfo> devices, long expectedEpoch)
     {
         lock (_sync)

@@ -2726,5 +2726,7 @@
   "Refresh device status": "Obnovit stav zařízení",
   "Device status refreshed.": "Stav zařízení byl obnoven.",
   "Device status could not be refreshed.": "Stav zařízení se nepodařilo obnovit.",
-  "Device status is temporarily unavailable.": "Stav zařízení je dočasně nedostupný."
+  "Device status is temporarily unavailable.": "Stav zařízení je dočasně nedostupný.",
+  "Load active": "Aktivní zátěž",
+  "Device reported an error": "Zařízení nahlásilo chybu"
 }

@@ -63,7 +63,7 @@ public class RedesignDevicePresentationTests
     {
         var id = Guid.NewGuid();
         var before = Device() with { Id = id.ToString("D") };
-        var state = new SocketState(new(id), SwitchState.On, Reachability.Online, null, End.AddMinutes(-11), End);
+        var state = new SocketState(new(id), SwitchState.On, Reachability.Online, new Watts(400), End.AddMinutes(-11), End);
 
         var refreshed = DevicePresentation.WithObservation(before, state, End);
         Assert.True(refreshed.Online);
@@ -78,6 +78,60 @@ public class RedesignDevicePresentationTests
         Assert.True(DevicePresentation.HasRefreshResult(state, End));
         Assert.False(DevicePresentation.IsKnown(state, End));
         Assert.False(DevicePresentation.HasRefreshResult(state, End.AddMinutes(11)));
+    }
+
+    [Fact]
+    public void RefreshCanReturnOnlineChargingAndZeroPowerWithoutKnowingTheSwitchState()
+    {
+        var id = Guid.NewGuid();
+        var original = Device() with { Id = id.ToString("D") };
+        var state = new SocketState(new(id), SwitchState.Unknown, Reachability.Online, new Watts(0), End, End)
+        {
+            OperationalStatus = "charging"
+        };
+
+        var refreshed = DevicePresentation.WithObservation(original, state, End);
+
+        Assert.True(refreshed.Online);
+        Assert.False(refreshed.StateKnown);
+        Assert.Equal(0, refreshed.CurrentPowerW);
+        Assert.Equal("charging", refreshed.OperationalStatus);
+    }
+
+    [Fact]
+    public void RefreshCanReturnAnOperationalErrorWhileTheSwitchIsOn()
+    {
+        var id = Guid.NewGuid();
+        var original = Device() with { Id = id.ToString("D"), OperationalStatus = "charging" };
+        var state = new SocketState(new(id), SwitchState.On, Reachability.Online, null, End, End)
+        {
+            OperationalStatus = "error",
+            OperationalErrorCode = "audi_charging_error"
+        };
+
+        var refreshed = DevicePresentation.WithObservation(original, state, End);
+
+        Assert.True(refreshed.IsOn);
+        Assert.Equal("error", refreshed.OperationalStatus);
+        Assert.Equal("audi_charging_error", refreshed.OperationalErrorCode);
+    }
+
+    [Theory]
+    [InlineData("charging", "Charging")]
+    [InlineData("active", "Load active")]
+    [InlineData("idle", "Idle")]
+    [InlineData("error", "Device reported an error")]
+    [InlineData("unknown", "Unknown")]
+    [InlineData(null, "Unknown")]
+    public async Task OperationalStatusRendersProvidedMeaningWithoutInferringFromSwitch(string? value, string label)
+    {
+        var collection = new ServiceCollection(); collection.AddLogging(); collection.AddComponentLocalization();
+        await using var services = collection.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var html = await renderer.Dispatcher.InvokeAsync(async () => WebUtility.HtmlDecode((await renderer.RenderComponentAsync<DeviceOperationalStatus>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { ["Value"] = value }))).ToHtmlString()));
+
+        Assert.Contains(label, html);
     }
 
     [Fact]

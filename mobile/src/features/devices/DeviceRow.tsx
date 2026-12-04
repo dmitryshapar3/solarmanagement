@@ -13,7 +13,7 @@ import type { AccountPermissions } from "../../core/api/AccountSecurityApi";
 import type { RuleConflictChoice } from "../../core/api/IntegrationApi";
 import { commandUnresolved } from "../../core/api/SocketCommandCoordinator";
 import { Card, ErrorBanner, NativeSwitch, StatusPill, ThemedText as Text } from "../../core/components";
-import { formatDateTime, formatWatts } from "../../core/format";
+import { formatDateTime } from "../../core/format";
 import { useTheme } from "../../ui/theme/ThemeProvider";
 import { useDemoDisplayName } from "../demo/useDemoDisplayName";
 import { useSocketCommandActions } from "./useSocketCommandActions";
@@ -21,9 +21,8 @@ import { ManualOverrideSheet } from "./ManualOverrideSheet";
 import { SocketCommandNotice } from "./SocketCommandNotice";
 import { currentObservedStateSince } from "./deviceObservationPolicy";
 
-export function deviceStateLabel(device: Device): string {
-  return !device.online ? "Offline" : !device.stateKnown ? "Unknown" : device.isOn ? "On" : "Off";
-}
+import { DeviceStatus } from "./DeviceStatus";
+
 export function DeviceRow({ device, rules = [], details, history, permissions, refreshPermissions = permissions, onChanged, onRefreshed = onChanged, compact = false }: {
   device: Device; rules?: Rule[]; details?: DeviceDetails | null; history?: DeviceHistory | null; permissions?: AccountPermissions["permissions"]; refreshPermissions?: AccountPermissions["permissions"]; onChanged: () => Promise<void>; onRefreshed?: () => Promise<void>; compact?: boolean;
 }) {
@@ -57,7 +56,7 @@ export function DeviceRow({ device, rules = [], details, history, permissions, r
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t("Open {0}", name(device.name))} onPress={() => navigation.navigate("DeviceSheet", { id: device.id })} style={{ flex: 1, flexDirection: "row", gap: 12, alignItems: "center", minHeight: 44 }}>
         <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: device.online && device.stateKnown && device.isOn ? colors.sun : colors.fill, alignItems: "center", justifyContent: "center" }}><PlugZap size={22} color={device.online && device.stateKnown && device.isOn ? colors.onSun : colors.ink2} /></View>
-        <View style={{ flex: 1, gap: 3 }}><Text numberOfLines={1} style={{ fontWeight: "600" }}>{name(device.name)}</Text><Text style={{ fontSize: 13, color: colors.ink2 }}>{busy ? t("Sending…") : t(deviceStateLabel(device))}{device.online && device.stateKnown && device.isOn && device.currentPowerW !== null ? ` · ${formatWatts(device.currentPowerW)}` : ""}</Text></View>
+        <View style={{ flex: 1, gap: 3 }}><Text numberOfLines={1} style={{ fontWeight: "600" }}>{name(device.name)}</Text><DeviceStatus device={device} sending={busy} /></View>
       </Pressable>
       {canRefresh ? <Pressable accessibilityRole="button" accessibilityLabel={t("Refresh device")} accessibilityState={{ disabled: refreshDisabled, busy: refresh.busy === "refresh" }} disabled={refreshDisabled} onPress={refreshDevice} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
         {refresh.busy === "refresh" ? <ActivityIndicator size="small" color={colors.ink2} /> : <RefreshCw size={18} color={colors.ink2} />}

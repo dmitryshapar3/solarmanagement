@@ -2726,5 +2726,7 @@
   "Refresh device status": "Оновити стан пристрою",
   "Device status refreshed.": "Стан пристрою оновлено.",
   "Device status could not be refreshed.": "Не вдалося оновити стан пристрою.",
-  "Device status is temporarily unavailable.": "Стан пристрою тимчасово недоступний."
+  "Device status is temporarily unavailable.": "Стан пристрою тимчасово недоступний.",
+  "Load active": "Є навантаження",
+  "Device reported an error": "Пристрій повідомив про помилку"
 }

@@ -1,0 +1,8 @@
+@{
+    var status = DevicePresentation.OperationalStatus(Value);
+}
+<StatusPill Kind="@status.Kind">@T[status.Label]</StatusPill>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+}

@@ -50,8 +50,8 @@ internal sealed class SocketInventoryReader(IIntegrationRegistry registry, ISmar
                     observations[binding.Id] = new(state, binding.InstanceId, observed.Revision, observed.Generation);
                 devices.Add(new(new(binding.Id), displayName, capabilities, state.Reachability));
                 displayDevices.Add(new(binding.Id.ToString("D"), displayName, "Socket", state.Reachability == Reachability.Online,
-                    state.Power == SwitchState.On, state.CurrentPower?.Value, state.Reachability == Reachability.Online && state.Power != SwitchState.Unknown
-                    && (state.ObservedAt is null || clock.GetUtcNow() - state.ObservedAt <= TimeSpan.FromMinutes(10))) { CloudName = binding.Name });
+                    state.Power == SwitchState.On, SocketOperationalStatus.VisibleWatts(state, clock.GetUtcNow()), state.Reachability == Reachability.Online && state.Power != SwitchState.Unknown
+                    && (state.ObservedAt is null || clock.GetUtcNow() - state.ObservedAt <= TimeSpan.FromMinutes(10))) { CloudName = binding.Name, OperationalStatus = state.OperationalStatus, OperationalErrorCode = state.OperationalErrorCode });
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (BillingAccessException) { throw; }
@@ -59,7 +59,7 @@ internal sealed class SocketInventoryReader(IIntegrationRegistry registry, ISmar
             {
                 devices.Add(new(new(binding.Id), displayName, capabilities, Reachability.Unknown));
                 issues.Add(new(displayName, SocketInventoryIssueKind.Unavailable));
-                displayDevices.Add(new(binding.Id.ToString("D"), displayName, "Socket", false, false, null, false) { CloudName = binding.Name });
+                displayDevices.Add(new(binding.Id.ToString("D"), displayName, "Socket", false, false, null, false) { CloudName = binding.Name, OperationalStatus = "unknown" });
             }
         }
         await access.EnsureAsync(ct);

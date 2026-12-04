@@ -115,7 +115,8 @@ class HA:
             online = self.connection_status() if self.connection_status is not None else all(value[k] not in ("unavailable", "unknown", None) for k in ("power", "charging", "plug"))
             view = {"deviceId": self.bridge_id, "online": online, "pluggedIn": plugged, "charging": can_charge, "powerWatts": watts,
                     "batteryPercent": numeric(value["battery"], 1, 100), "targetPercent": numeric(value["target"], 1, 100),
-                    "observedAt": stamp.isoformat() if stamp else None}
+                    "observedAt": stamp.isoformat() if stamp else None,
+                    "errorCode": "audi_charging_error" if value["charging"] == "error" else None}
             change = timestamp(status["power"].get("last_changed"))
             result = (view, stamp, change)
             self.cached = (time.monotonic(), result)

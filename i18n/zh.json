@@ -2726,5 +2726,7 @@
   "Refresh device status": "刷新设备状态",
   "Device status refreshed.": "设备状态已更新。",
   "Device status could not be refreshed.": "无法刷新设备状态。",
-  "Device status is temporarily unavailable.": "暂时无法获取设备状态。"
+  "Device status is temporarily unavailable.": "暂时无法获取设备状态。",
+  "Load active": "负载运行中",
+  "Device reported an error": "设备报告了错误"
 }

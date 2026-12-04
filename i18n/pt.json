@@ -2726,5 +2726,7 @@
   "Refresh device status": "Atualizar o estado do dispositivo",
   "Device status refreshed.": "Estado do dispositivo atualizado.",
   "Device status could not be refreshed.": "Não foi possível atualizar o estado do dispositivo.",
-  "Device status is temporarily unavailable.": "O estado do dispositivo está temporariamente indisponível."
+  "Device status is temporarily unavailable.": "O estado do dispositivo está temporariamente indisponível.",
+  "Load active": "Carga ativa",
+  "Device reported an error": "O dispositivo comunicou um erro"
 }

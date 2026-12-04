@@ -2726,5 +2726,7 @@
   "Refresh device status": "Обновить статус устройства",
   "Device status refreshed.": "Статус устройства обновлён.",
   "Device status could not be refreshed.": "Не удалось обновить статус устройства.",
-  "Device status is temporarily unavailable.": "Статус устройства временно недоступен."
+  "Device status is temporarily unavailable.": "Статус устройства временно недоступен.",
+  "Load active": "Есть нагрузка",
+  "Device reported an error": "Устройство сообщило об ошибке"
 }
