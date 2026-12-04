@@ -26,7 +26,7 @@
  <div class="selection-card @(Id==device.Id?"selected":null)" @key="device.Id"><div class="toolbar"><a href="@DeviceUrl(device.Id)"><span class="device-icon @(device.Online&&device.StateKnown&&device.IsOn?"active":null)"><UiIcon Name="devices"/></span><h2>@device.Name</h2></a>
  @if(facts?.Details?.CanSwitch==true){<DeviceControl DeviceId="@device.Id" Name="@device.Name" Online="device.Online" IsOn="device.IsOn" StateKnown="device.StateKnown" OnAcknowledged="Refresh"/>}else{<UiSwitch Value="@(device.StateKnown&&device.IsOn)" Label="@T.Format("Switch {0}",device.Name)" Disabled="true"/>}
  <DeviceRefreshControl DeviceId="@device.Id" OnRefreshed="ApplyRefresh"/></div>
- <div class="device-power">@(!device.Online?T["Offline"]:!device.StateKnown?T["Unknown"]:device.IsOn?T["On"]+" · "+T.Number(device.CurrentPowerW,"0")+" W":T["Off"])</div>
+ <div class="device-power">@(!device.Online?T["Offline"]:!device.StateKnown?T["Unknown"]+(device.CurrentPowerW is null?"":" · "+T.Number(device.CurrentPowerW,"0")+" W"):device.IsOn?T["On"]+" · "+T.Number(device.CurrentPowerW,"0")+" W":T["Off"])</div>
  @if(since is {} observedSince){<p class="device-state-since caption">@T["Device state observed"] · @T["From"] @T.Time(observedSince,_zone,"HH:mm zzz")</p>}
  <div class="device-list-facts"><span class="caption">@(facts?.Details?.ProviderDisplayName??T["Provider unavailable"])</span><StatusPill Kind="@(device.Online?"positive":"neutral")">@(device.Online?T["Online"]:T["Offline"])</StatusPill>
  @if(DevicePresentation.ManuallyPaused(facts?.Details)){<StatusPill Kind="warning">@T["Manual control · rule paused"]</StatusPill>}

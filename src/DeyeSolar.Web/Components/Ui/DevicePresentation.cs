@@ -19,6 +19,10 @@ public static class DevicePresentation
         state.Reachability == Reachability.Online && state.Power != SwitchState.Unknown &&
         (state.ObservedAt is null || now - state.ObservedAt <= TimeSpan.FromMinutes(10));
 
+    public static bool HasRefreshResult(SocketState state, DateTimeOffset now) => IsKnown(state, now) ||
+        (state.Reachability == Reachability.Online && state.CurrentPower.HasValue &&
+         state.ObservedAt is { } time && time <= now && now - time <= TimeSpan.FromMinutes(10));
+
     public static DateTimeOffset? CurrentObservedStateSince(DeviceDto? device, DeviceHistoryDto? history)
     {
         if (device is not { Online: true, StateKnown: true } || history is null || history.Intervals.Count == 0)

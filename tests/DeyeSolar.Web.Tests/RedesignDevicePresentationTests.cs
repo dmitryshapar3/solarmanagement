@@ -72,6 +72,15 @@ public class RedesignDevicePresentationTests
     }
 
     [Fact]
+    public void FreshPowerCanRefreshWithoutConfirmingSwitchState()
+    {
+        var state = new SocketState(new(Guid.NewGuid()), SwitchState.Unknown, Reachability.Online, new Watts(0), End, End);
+        Assert.True(DevicePresentation.HasRefreshResult(state, End));
+        Assert.False(DevicePresentation.IsKnown(state, End));
+        Assert.False(DevicePresentation.HasRefreshResult(state, End.AddMinutes(11)));
+    }
+
+    [Fact]
     public void ManualChipRequiresAnActuallyDisabledManualOverrideRule()
     {
         var rule = new TriggerRuleDto(1, "Lights", "device", false, 75, true, 55, false, 0, 10, 60,

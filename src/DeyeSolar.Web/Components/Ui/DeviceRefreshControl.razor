@@ -54,7 +54,7 @@
             if (state.DeviceId.Value != id) throw new InvalidDataException();
             if (_disposed) return;
             await OnRefreshed.InvokeAsync(state);
-            _completed = DevicePresentation.IsKnown(state, Clock.GetUtcNow());
+            _completed = DevicePresentation.HasRefreshResult(state, Clock.GetUtcNow());
             if (!_completed) _error = "Device status is temporarily unavailable.";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
