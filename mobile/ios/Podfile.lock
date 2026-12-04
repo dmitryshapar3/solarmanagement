@@ -1,7 +1,7 @@
 PODS:
-  - EXConstants (57.0.20):
+  - EXConstants (57.0.25):
     - ExpoModulesCore
-  - Expo (57.0.26):
+  - Expo (57.0.34):
     - ExpoModulesCore
     - ExpoModulesJSI
     - hermes-engine
@@ -29,7 +29,7 @@ PODS:
     - Yoga
   - ExpoAppleAuthentication (57.0.2):
     - ExpoModulesCore
-  - ExpoAsset (57.0.18):
+  - ExpoAsset (57.0.22):
     - ExpoModulesCore
   - ExpoBlur (57.0.3):
     - ExpoModulesCore
@@ -47,9 +47,9 @@ PODS:
     - ExpoModulesCore
   - ExpoLocation (57.0.20):
     - ExpoModulesCore
-  - ExpoLogBox (57.0.4):
+  - ExpoLogBox (57.0.5):
     - React-Core
-  - ExpoModulesCore (57.0.20):
+  - ExpoModulesCore (57.0.26):
     - ExpoModulesJSI
     - hermes-engine
     - RCTRequired
@@ -73,10 +73,10 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoModulesJSI (57.1.1):
+  - ExpoModulesJSI (57.1.3):
     - React-Core
     - ReactCommon
-  - ExpoModulesWorklets (57.0.20):
+  - ExpoModulesWorklets (57.0.26):
     - ExpoModulesCore
     - ExpoModulesJSI
   - ExpoSecureStore (57.0.4):
@@ -2455,10 +2455,10 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
 SPEC CHECKSUMS:
-  EXConstants: fdc6f92b1559e5bd69df9e684e8c7ba5d912890e
-  Expo: 404a8f48f74f2d062911f965440380d98bfa879b
+  EXConstants: e59c28e02833575201660b07e9d5b1efd49bfc0f
+  Expo: 14faa34b41593fdbf69a1163e42980f83297e325
   ExpoAppleAuthentication: 16c2955d33ec7315e5a99d17fb5d62ed33cdb5b9
-  ExpoAsset: a917b756b2e4fe12cef1ac3bca5fd849ddb2b919
+  ExpoAsset: 3850e1c49906b04d12a8db94a20e4e501ec3ee37
   ExpoBlur: 975b78b65b3c8f475c44bd8f8b53948146b1ff9b
   ExpoClipboard: 15b8cc88075d7c50af165ed8fca0a76915903bba
   ExpoCrypto: 3ba3d7fcf244a3ae8cb888c5759e0db70ecc236d
@@ -2467,10 +2467,10 @@ SPEC CHECKSUMS:
   ExpoFont: f8198a952ba2ff53c9b393b5269ea435f232cfc3
   ExpoKeepAwake: 72af0b3be3615e59bc819d26061ff4e06b155ee0
   ExpoLocation: 52c126a493087ac247cf213ef9f737c5b298c1d4
-  ExpoLogBox: 80957303325cd4439137765c90a87d7f22aaf2ff
-  ExpoModulesCore: 455fd1ab944a23e08ea8bd9c3b8dd741d8a4e72e
-  ExpoModulesJSI: 383849017851b1ebacbd78cfaa32b18b6152585e
-  ExpoModulesWorklets: 40d29262efc034e4357f2713e6037a41a27218d6
+  ExpoLogBox: 1e498d9b63edb2895cacad690bd1848c0546cf01
+  ExpoModulesCore: e13db41c4636961111d7d4803d1c3c0acea19f1d
+  ExpoModulesJSI: ded9f4c72f35fc9400ad85506a94acdd87b2b23b
+  ExpoModulesWorklets: a3021e8f3b01c5f9b989ce625782cd296eaaf68f
   ExpoSecureStore: ff1fd5e073957417ba8f9dec0bebcbd55a60e747
   ExpoSharing: 5cc46810cfba71e331f649d947660213082094c1
   ExpoWebBrowser: a4d7c382116fbe33c1ec7f60293f02b7e97042e4
