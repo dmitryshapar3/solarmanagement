@@ -41,6 +41,16 @@ internal sealed class SocketCommandLifecycle(IIntegrationRegistry registry, IInt
         var session = await registry.GetRuntimeSessionAsync(binding.InstanceId, ct);
         return new Socket(this, binding, session, userId, authorizeCommand);
     }
+    public async Task<SocketState> RefreshForUserAsync(SocketId id, string userId, CancellationToken ct)
+    {
+        await access.EnsureAsync(ct, userId);
+        var binding = await registry.FindBindingAsync(id.Value, ct);
+        if (binding is not { Enabled: true, Kind: "socket" })
+            throw new InvalidOperationException("Choose an available socket from this installation.");
+        var session = await registry.GetRuntimeSessionAsync(binding.InstanceId, ct);
+        return await observations.ReadAsync(binding, session, ct, forceRefresh: true);
+    }
+
     public Task TurnOnAsync(string entityId, CancellationToken ct) => CommandAsync(entityId, true, ct);
     public Task TurnOffAsync(string entityId, CancellationToken ct) => CommandAsync(entityId, false, ct);
     public Task SetPowerForUserAsync(string entityId, SwitchState desiredState, string userId, CancellationToken ct)

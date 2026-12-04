@@ -3,6 +3,7 @@ using DeyeSolar.Domain.Models;
 using DeyeSolar.Web.Api;
 using DeyeSolar.Web.Components.Ui;
 using DeyeSolar.Web.Redesign;
+using SolarManagement.SmartSockets.Contracts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,37 @@ public class RedesignDevicePresentationTests
         Assert.Null(DevicePresentation.CurrentObservedStateSince(Device(false), observed));
         Assert.Null(DevicePresentation.CurrentObservedStateSince(Device() with { Online = false }, observed));
         Assert.Null(DevicePresentation.CurrentObservedStateSince(Device() with { StateKnown = false }, observed));
+    }
+
+    [Fact]
+    public void PerDeviceRefreshProjectsOnlyTheMatchingDeviceAndRetainsItsLabels()
+    {
+        var id = Guid.NewGuid();
+        var original = Device() with { Id = id.ToString("D"), LocalName = "Patio" };
+        var other = Device() with { Id = Guid.NewGuid().ToString("D") };
+        var state = new SocketState(new(id), SwitchState.Off, Reachability.Online, new Watts(0), End, End);
+
+        var refreshed = DevicePresentation.WithObservation(original, state, End);
+
+        Assert.True(refreshed.Online);
+        Assert.True(refreshed.StateKnown);
+        Assert.False(refreshed.IsOn);
+        Assert.Equal(0, refreshed.CurrentPowerW);
+        Assert.Equal("Patio", refreshed.LocalName);
+        Assert.Same(other, DevicePresentation.WithObservation(other, state, End));
+    }
+
+    [Fact]
+    public void AnOldRefreshDoesNotConfuseAnOnlineDeviceWithAConfirmedSwitchState()
+    {
+        var id = Guid.NewGuid();
+        var before = Device() with { Id = id.ToString("D") };
+        var state = new SocketState(new(id), SwitchState.On, Reachability.Online, null, End.AddMinutes(-11), End);
+
+        var refreshed = DevicePresentation.WithObservation(before, state, End);
+        Assert.True(refreshed.Online);
+        Assert.False(refreshed.StateKnown);
+        Assert.Null(refreshed.CurrentPowerW);
     }
 
     [Fact]

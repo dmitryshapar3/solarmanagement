@@ -1,10 +1,24 @@
 using DeyeSolar.Web.Api;
 using DeyeSolar.Web.Redesign;
+using SolarManagement.SmartSockets.Contracts;
 
 namespace DeyeSolar.Web.Components.Ui;
 
 public static class DevicePresentation
 {
+    public static DeviceDto WithObservation(DeviceDto device, SocketState state, DateTimeOffset now)
+    {
+        if (!Guid.TryParse(device.Id, out var id) || id != state.DeviceId.Value) return device;
+        var online = state.Reachability == Reachability.Online;
+        var known = IsKnown(state, now);
+        return device with { Online = online, StateKnown = known, IsOn = known && state.Power == SwitchState.On,
+            CurrentPowerW = online ? state.CurrentPower?.Value : null };
+    }
+
+    public static bool IsKnown(SocketState state, DateTimeOffset now) =>
+        state.Reachability == Reachability.Online && state.Power != SwitchState.Unknown &&
+        (state.ObservedAt is null || now - state.ObservedAt <= TimeSpan.FromMinutes(10));
+
     public static DateTimeOffset? CurrentObservedStateSince(DeviceDto? device, DeviceHistoryDto? history)
     {
         if (device is not { Online: true, StateKnown: true } || history is null || history.Intervals.Count == 0)

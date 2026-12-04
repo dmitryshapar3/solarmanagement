@@ -1,0 +1,72 @@
+@using System.Security.Claims
+@using DeyeSolar.Web.Auth
+@using DeyeSolar.Web.Integrations
+@using SolarManagement.SmartSockets.Contracts
+@inject AuthenticationStateProvider Authentication
+@inject InteractiveSecurityContext Security
+@inject DynamicSocketGateway Gateway
+@inject TimeProvider Clock
+@implements IDisposable
+
+@if (Guid.TryParse(DeviceId, out _))
+{
+    <div class="device-refresh">
+        <UiButton Variant="quiet" Class="device-refresh-button" Icon="refresh" Busy="_busy"
+                  OnClick="RefreshAsync" aria-label="@T["Refresh device status"]" title="@T["Refresh device status"]"/>
+        @if (_error is not null)
+        {
+            <p class="field-error" role="alert">@T[_error]</p>
+        }
+        else if (_completed)
+        {
+            <span class="sr-only" role="status">@T["Device status refreshed."]</span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string DeviceId { get; set; } = "";
+    [Parameter] public EventCallback<SocketState> OnRefreshed { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _busy, _completed, _disposed;
+    private string? _error;
+
+    private async Task RefreshAsync()
+    {
+        if (_disposed || _busy || !Guid.TryParse(DeviceId, out var id)) return;
+        _busy = true;
+        _completed = false;
+        _error = null;
+        var ct = _lifetime.Token;
+
+        try
+        {
+            await Security.EnsureAsync(InstallationPermission.Read, ct);
+            await Security.EnsureAsync(InstallationPermission.ControlDevices, ct);
+            var actor = (await Authentication.GetAuthenticationStateAsync()).User;
+            var userId = actor.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId)) throw new InstallationAccessException("Sign in again.", 401);
+
+            var state = await Gateway.RefreshDeviceForUserAsync(new(id), userId, ct);
+            ct.ThrowIfCancellationRequested();
+            await Security.EnsureAsync(InstallationPermission.Read, ct);
+
+            if (state.DeviceId.Value != id) throw new InvalidDataException();
+            if (_disposed) return;
+            await OnRefreshed.InvokeAsync(state);
+            _completed = DevicePresentation.IsKnown(state, Clock.GetUtcNow());
+            if (!_completed) _error = "Device status is temporarily unavailable.";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (InstallationAccessException) when (!_disposed) { _error = "Your access has changed. Sign in again or contact the installation owner."; }
+        catch (Exception) when (!_disposed) { _error = "Device status could not be refreshed."; }
+        finally { if (!_disposed) _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

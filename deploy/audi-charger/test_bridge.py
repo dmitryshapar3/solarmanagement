@@ -65,6 +65,15 @@ class TestBridge(unittest.TestCase):
             self.assertEqual(relay.change(CMD, True)["status"], "rejected")
             request.assert_not_called()
 
+    def test_explicit_refresh_has_a_cooldown_and_never_switches_charging(self):
+        relay = self.make_bridge()
+        relay.refresh_entity = "button.q5_refresh_vehicle_data"
+        with patch.object(relay, "request", return_value={}) as request:
+            relay.read = lambda **kwargs: ({"charging": False}, None, None)
+            self.assertFalse(relay.refresh()["charging"])
+            self.assertFalse(relay.refresh()["charging"])
+            request.assert_called_once_with("/api/services/button/press", {"entity_id": "button.q5_refresh_vehicle_data"}, timeout=34)
+
     def test_ack_without_physical_change_is_never_success(self):
         relay = self.make_bridge()
         old = dt.datetime.now(UTC) - dt.timedelta(seconds=10)

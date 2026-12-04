@@ -1,0 +1,20 @@
+.device-refresh {
+    display: flex;
+    align-items: flex-end;
+    flex-direction: column;
+    text-align: right;
+}
+
+.device-refresh ::deep .device-refresh-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+}
+
+.device-refresh .field-error {
+    margin: 0;
+    max-width: 14rem;
+}

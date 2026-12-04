@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "Pevné poplatky jsou zaúčtovány; energie jen za hodiny s údaji.",
   "Switch off after the load stops": "Vypnout po ukončení odběru",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Po naměření odběru nad 10 W se zásuvka vypne po 5 minutách při výkonu nejvýše 5 W. Jsou potřeba čerstvá měření výkonu s časovým údajem.",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Funkce se pozastaví, pokud zásuvku řídí jiná automatizace SmartSolar. Zkontrolujte, že zařízení i obvod odpovídají zátěži."
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Funkce se pozastaví, pokud zásuvku řídí jiná automatizace SmartSolar. Zkontrolujte, že zařízení i obvod odpovídají zátěži.",
+  "Refresh device": "Obnovit zařízení",
+  "Unable to refresh the device.": "Zařízení se nepodařilo obnovit.",
+  "Refresh device status": "Obnovit stav zařízení",
+  "Device status refreshed.": "Stav zařízení byl obnoven.",
+  "Device status could not be refreshed.": "Stav zařízení se nepodařilo obnovit.",
+  "Device status is temporarily unavailable.": "Stav zařízení je dočasně nedostupný."
 }

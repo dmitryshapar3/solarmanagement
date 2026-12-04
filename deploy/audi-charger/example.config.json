@@ -2,6 +2,7 @@
   "haOrigin": "http://192.168.10.10:8123",
   "haDeviceId": "00000000000000000000000000000001",
   "bridgeDeviceId": "00000000-0000-0000-0000-000000000001",
+  "refreshEntity": "button.q5_refresh_vehicle_data",
   "entities": {
     "power": "sensor.q5_charging_power",
     "charging": "sensor.q5_charging_state",

@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "Фікс нараховано; енергія врахована лише за години з даними.",
   "Switch off after the load stops": "Вимикати після припинення навантаження",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Після навантаження понад 10 Вт розетка вимкнеться, якщо потужність не перевищує 5 Вт протягом 5 хвилин. Потрібні свіжі показники потужності з позначкою часу.",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Функція призупиняється, поки розеткою керує інша автоматизація SmartSolar. Перевірте, чи обладнання й електричне коло розраховані на це навантаження."
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Функція призупиняється, поки розеткою керує інша автоматизація SmartSolar. Перевірте, чи обладнання й електричне коло розраховані на це навантаження.",
+  "Refresh device": "Оновити пристрій",
+  "Unable to refresh the device.": "Не вдалося оновити пристрій.",
+  "Refresh device status": "Оновити стан пристрою",
+  "Device status refreshed.": "Стан пристрою оновлено.",
+  "Device status could not be refreshed.": "Не вдалося оновити стан пристрою.",
+  "Device status is temporarily unavailable.": "Стан пристрою тимчасово недоступний."
 }

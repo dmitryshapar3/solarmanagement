@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "Vaste kosten geboekt; energie alleen voor uren met gegevens.",
   "Switch off after the load stops": "Uitschakelen nadat de belasting stopt",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Na een gemeten belasting boven 10 W schakelt de stekker uit na 5 minuten bij 5 W of minder. Recente vermogensmetingen met tijdstempel zijn vereist.",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Deze functie pauzeert als een andere SmartSolar-automatisering de stekker aanstuurt. Controleer of de apparatuur en het circuit geschikt zijn voor de belasting."
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Deze functie pauzeert als een andere SmartSolar-automatisering de stekker aanstuurt. Controleer of de apparatuur en het circuit geschikt zijn voor de belasting.",
+  "Refresh device": "Apparaat vernieuwen",
+  "Unable to refresh the device.": "Het apparaat kon niet worden vernieuwd.",
+  "Refresh device status": "Apparaatstatus vernieuwen",
+  "Device status refreshed.": "Apparaatstatus vernieuwd.",
+  "Device status could not be refreshed.": "De apparaatstatus kon niet worden vernieuwd.",
+  "Device status is temporarily unavailable.": "De apparaatstatus is tijdelijk niet beschikbaar."
 }

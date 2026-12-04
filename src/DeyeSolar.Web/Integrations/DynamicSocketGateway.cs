@@ -18,9 +18,11 @@ public sealed class DynamicSocketGateway : ISmartSocketCatalog, ISocketCommandTr
 {
     private readonly SocketCommandLifecycle _commands;
     private readonly SocketInventoryReader _inventory;
+    private readonly TimeProvider _clock;
     public DynamicSocketGateway(IIntegrationRegistry registry, IIntegrationRuntimeExecutor executor,
         IDbContextFactory<DeyeSolarDbContext> factory, TimeProvider clock, IBillingAccessReader? billing = null)
     {
+        _clock = clock;
         ISocketAccessPolicy access = billing is null ? UnrestrictedSocketAccessForTests.Instance : new BillingSocketAccessPolicy(factory, billing);
         var bindings = new SocketBindingSessionGuard(registry);
         var observations = new SocketObservationReader(executor, bindings, access, clock);
@@ -29,6 +31,29 @@ public sealed class DynamicSocketGateway : ISmartSocketCatalog, ISocketCommandTr
         _commands.CommandCompleted += _inventory.Invalidate;
     }
     public void Invalidate() => _inventory.Invalidate();
+    private readonly ConcurrentDictionary<SocketId, DateTimeOffset> _manualRefresh = new();
+
+    public async Task<SocketState> RefreshDeviceForUserAsync(SocketId id, string userId, CancellationToken ct)
+    {
+        await _commands.GetForUserAsync(id, userId, ct);
+        var now = _clock.GetUtcNow();
+        if (_manualRefresh.Count > 64)
+            foreach (var item in _manualRefresh)
+                if (now - item.Value > TimeSpan.FromMinutes(2)) _manualRefresh.TryRemove(item);
+        while (true)
+        {
+            if (_manualRefresh.TryGetValue(id, out var previous))
+            {
+                if (now - previous < TimeSpan.FromSeconds(10))
+                    throw new InvalidOperationException("A refresh was just requested. Try again in a few seconds.");
+                if (_manualRefresh.TryUpdate(id, now, previous)) break;
+            }
+            else if (_manualRefresh.TryAdd(id, now)) break;
+        }
+        try { return await _commands.RefreshForUserAsync(id, userId, ct); }
+        finally { _inventory.Invalidate(); }
+    }
+
     internal Task<SocketObservationBatch> RefreshForAutomationAsync(CancellationToken ct) => _inventory.RefreshForAutomationAsync(ct);
     public Task<ISmartSocket> GetAsync(SocketId id, CancellationToken ct) => _commands.GetAsync(id, ct);
     public Task<ISmartSocket> GetForUserAsync(SocketId id, string userId, CancellationToken ct) => _commands.GetForUserAsync(id, userId, ct);

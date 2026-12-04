@@ -52,6 +52,9 @@ export class DeyeSolarApi {
   getDeviceDetails(id: string, signal?: AbortSignal): Promise<DeviceDetails> {
     return this.client.request(`/api/v2/devices/${encodeURIComponent(id)}/details`, { signal });
   }
+  refreshDevice(id: string, signal?: AbortSignal): Promise<DeviceDetails> {
+    return this.client.request(`/api/v2/devices/${encodeURIComponent(id)}/refresh`, { method: "POST", signal, timeoutMs: 60000 });
+  }
   getActivityChecks(id: number, cursor?: string, signal?: AbortSignal): Promise<ActivityChecks> {
     return this.client.request(`/api/activity/groups/${id}/checks`, { query: { cursor }, signal });
   }

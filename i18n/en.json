@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "Fixed fees accrued; energy includes covered hours only.",
   "Switch off after the load stops": "Switch off after the load stops",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load."
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.",
+  "Refresh device": "Refresh device",
+  "Unable to refresh the device.": "Unable to refresh the device.",
+  "Refresh device status": "Refresh device status",
+  "Device status refreshed.": "Device status refreshed.",
+  "Device status could not be refreshed.": "Device status could not be refreshed.",
+  "Device status is temporarily unavailable.": "Device status is temporarily unavailable."
 }

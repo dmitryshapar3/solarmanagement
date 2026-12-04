@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "固定料金は計上済み。電力はデータのある時間帯のみ。",
   "Switch off after the load stops": "負荷が止まったらオフにする",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "10 W を超える負荷を測定した後、5 W 以下が 5 分間続くとオフになります。時刻情報付きの新しい電力測定値が必要です。",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "別の SmartSolar オートメーションがプラグを制御している間は停止します。機器と回路が負荷の定格を満たすことを確認してください。"
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "別の SmartSolar オートメーションがプラグを制御している間は停止します。機器と回路が負荷の定格を満たすことを確認してください。",
+  "Refresh device": "デバイスを更新",
+  "Unable to refresh the device.": "デバイスを更新できませんでした。",
+  "Refresh device status": "デバイスの状態を更新",
+  "Device status refreshed.": "デバイスの状態を更新しました。",
+  "Device status could not be refreshed.": "デバイスの状態を更新できませんでした。",
+  "Device status is temporarily unavailable.": "デバイスの状態は一時的に取得できません。"
 }

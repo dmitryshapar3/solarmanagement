@@ -11,6 +11,7 @@ from pathlib import Path
 import voluptuous as vol
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from .bridge import HA, Handler, KEY
 
 DOMAIN = "smartsolar_audi_bridge"
@@ -27,6 +28,22 @@ def start_server(hass):
         raise ValueError("Invalid local bridge key.")
     loop = hass.loop
 
+    async def link_status():
+        device = dr.async_get(hass).async_get(config["haDeviceId"])
+        if device is None or not hass.services.has_service("audiconnect", "execute_vehicle_action"):
+            return False
+        for entry_id in device.config_entries:
+            entry = hass.config_entries.async_get_entry(entry_id)
+            runtime = getattr(entry, "runtime_data", None)
+            coordinator = getattr(runtime, "coordinator", None)
+            if (getattr(entry, "domain", None) == "audiconnect" and coordinator
+                    and coordinator.last_update_success and coordinator.data):
+                return True
+        return False
+
+    def connection_status():
+        return asyncio.run_coroutine_threadsafe(link_status(), loop).result(timeout=4)
+
     async def dispatch(path, body):
         if body is None and path.startswith("/api/states/"):
             entity = path.removeprefix("/api/states/")
@@ -39,6 +56,18 @@ def start_server(hass):
                 and body.get("action") in ("start_charger", "stop_charger")):
             await hass.services.async_call("audiconnect", "execute_vehicle_action", dict(body), blocking=True)
             return {}
+        if (path == "/api/services/button/press" and body
+                and config.get("refreshEntity") and body.get("entity_id") == config["refreshEntity"]):
+            entity = hass.states.get(config["refreshEntity"])
+            device = dr.async_get(hass).async_get(config["haDeviceId"])
+            if entity is None or device is None:
+                raise ValueError("Audi refresh button unavailable.")
+            from homeassistant.helpers import entity_registry as er
+            binding = er.async_get(hass).async_get(entity.entity_id)
+            if binding is None or binding.device_id != device.id or binding.platform != "audiconnect":
+                raise ValueError("Refresh button is not bound to Audi.")
+            await hass.services.async_call("button", "press", {"entity_id": entity.entity_id}, blocking=True)
+            return {}
         raise ValueError("Unsupported local action.")
 
     def request(path, body=None, timeout=4):
@@ -49,7 +78,7 @@ def start_server(hass):
         except HomeAssistantError:
             raise OSError('Home Assistant did not confirm the action.') from None
 
-    ha = HA(None, None, config["entities"], config["haDeviceId"], config["bridgeDeviceId"], transport=request)
+    ha = HA(None, None, config["entities"], config["haDeviceId"], config["bridgeDeviceId"], transport=request, connection_status=connection_status, refresh_entity=config.get("refreshEntity"))
     if os.path.lexists(SOCKET):
         if not stat.S_ISSOCK(SOCKET.lstat().st_mode):
             raise ValueError("Unexpected local bridge socket path type.")

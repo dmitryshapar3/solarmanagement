@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "Encargos fixos lançados; energia apenas nas horas com dados.",
   "Switch off after the load stops": "Desligar quando a carga cessar",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Após medir uma carga superior a 10 W, a tomada desliga-se depois de 5 minutos a 5 W ou menos. São necessárias leituras de potência recentes com data e hora.",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "A função fica suspensa se outra automação do SmartSolar controlar a tomada. Verifique se o aparelho e o circuito estão dimensionados para a carga."
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "A função fica suspensa se outra automação do SmartSolar controlar a tomada. Verifique se o aparelho e o circuito estão dimensionados para a carga.",
+  "Refresh device": "Atualizar dispositivo",
+  "Unable to refresh the device.": "Não foi possível atualizar o dispositivo.",
+  "Refresh device status": "Atualizar o estado do dispositivo",
+  "Device status refreshed.": "Estado do dispositivo atualizado.",
+  "Device status could not be refreshed.": "Não foi possível atualizar o estado do dispositivo.",
+  "Device status is temporarily unavailable.": "O estado do dispositivo está temporariamente indisponível."
 }

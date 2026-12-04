@@ -2720,5 +2720,11 @@
   "Fixed fees accrued; energy includes covered hours only.": "Fixkosten sind verbucht; Energie nur für Stunden mit Daten.",
   "Switch off after the load stops": "Nach Ende der Last ausschalten",
   "After a measured load above 10 W, switch off after 5 minutes at 5 W or less. Requires fresh, timestamped power readings.": "Nach einer gemessenen Last über 10 W wird bei 5 W oder weniger nach 5 Minuten ausgeschaltet. Dafür sind aktuelle Leistungsmesswerte mit Zeitstempel erforderlich.",
-  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Diese Funktion pausiert, wenn eine andere SmartSolar-Automatisierung die Steckdose steuert. Prüfen Sie, ob Gerät und Stromkreis für die Last ausgelegt sind."
+  "This pauses while another SmartSolar automation controls the plug. Check that the switched equipment and circuit are rated for the load.": "Diese Funktion pausiert, wenn eine andere SmartSolar-Automatisierung die Steckdose steuert. Prüfen Sie, ob Gerät und Stromkreis für die Last ausgelegt sind.",
+  "Refresh device": "Gerät aktualisieren",
+  "Unable to refresh the device.": "Gerät konnte nicht aktualisiert werden.",
+  "Refresh device status": "Gerätestatus aktualisieren",
+  "Device status refreshed.": "Gerätestatus aktualisiert.",
+  "Device status could not be refreshed.": "Gerätestatus konnte nicht aktualisiert werden.",
+  "Device status is temporarily unavailable.": "Gerätestatus vorübergehend nicht verfügbar."
 }

@@ -24,6 +24,19 @@ public sealed class AudiChargerTests
         Assert.Null(AudiChargerProvider.Normalize(State(true) with { PowerWatts = 0 }, Now).IsOn);
     }
 
+    [Fact]
+    public void OnlineConnectionDoesNotMakeAnOldPowerSampleCurrent()
+    {
+        var old = AudiChargerProvider.Normalize(State(true) with { Online = true, ObservedAt = Now.AddMinutes(-24) }, Now);
+        Assert.True(old.Online);
+        Assert.Null(old.IsOn);
+        Assert.Null(old.CurrentPowerWatts);
+        var disconnected = AudiChargerProvider.Normalize(State(true) with { Online = false }, Now);
+        Assert.False(disconnected.Online);
+        Assert.Null(disconnected.IsOn);
+        Assert.Null(disconnected.CurrentPowerWatts);
+    }
+
     [Theory]
     [InlineData(true, "/start")]
     [InlineData(false, "/stop")]
@@ -71,6 +84,18 @@ public sealed class AudiChargerTests
         Assert.Equal(new[] { "/state" }, fake.Paths);
     }
 
+    [Fact]
+    public async Task ExplicitRefreshNeverUsesStartOrStop()
+    {
+        var fake = new Bridge(State(), State(true));
+        await using var provider = Worker(fake);
+        var result = await provider.InvokeAsync("socket.refresh", IntegrationJson.Element(new { remoteId = Device, channel = "" }), default);
+        Assert.True(result.GetProperty("isOn").GetBoolean());
+        Assert.Equal(new[] { "/state", "/refresh" }, fake.Paths);
+        Assert.Equal(Device, fake.LastCommand.GetProperty("deviceId").GetString());
+        Assert.False(fake.LastCommand.TryGetProperty("commandId", out _));
+    }
+
     private static AudiChargerProvider Worker(Bridge bridge)
     {
         var config = new WorkerConfiguration(AudiChargerProvider.ProviderId, Guid.NewGuid(), 1, 1,
@@ -95,7 +120,7 @@ public sealed class AudiChargerTests
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             if (request.Content is not null)
                 LastCommand = await request.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-            return new(HttpStatusCode.OK) { Content = path == "/state" ? JsonContent.Create(before) : JsonContent.Create(new { status = Result, state = after }) };
+            return new(HttpStatusCode.OK) { Content = path == "/state" ? JsonContent.Create(before) : path == "/refresh" ? JsonContent.Create(after) : JsonContent.Create(new { status = Result, state = after }) };
         }
     }
 }

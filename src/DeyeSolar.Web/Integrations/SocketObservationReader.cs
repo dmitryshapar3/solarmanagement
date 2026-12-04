@@ -10,11 +10,14 @@ namespace DeyeSolar.Web.Integrations;
 internal sealed class SocketObservationReader(IIntegrationRuntimeExecutor executor, SocketBindingSessionGuard bindings,
     ISocketAccessPolicy access, TimeProvider clock, IDbContextFactory<DeyeSolarDbContext>? history = null)
 {
-    public async Task<SocketState> ReadAsync(IntegrationDeviceBindingEntity binding, IntegrationSession expected, CancellationToken ct)
+    public async Task<SocketState> ReadAsync(IntegrationDeviceBindingEntity binding, IntegrationSession expected, CancellationToken ct, bool forceRefresh = false)
     {
         await access.EnsureAsync(ct);
         var session = await bindings.CurrentAsync(binding, expected, ct);
-        var json = await executor.InvokeAsync(session, "socket.read", IntegrationJson.Element(new { remoteId = binding.RemoteId, channel = binding.Channel }), ct);
+        var method = forceRefresh && session.Package.ProviderId == "audi.charger"
+            && Version.TryParse(session.Package.PackageVersion, out var version) && version >= new Version(1, 0, 1)
+            ? "socket.refresh" : "socket.read";
+        var json = await executor.InvokeAsync(session, method, IntegrationJson.Element(new { remoteId = binding.RemoteId, channel = binding.Channel }), ct);
         await bindings.CurrentAsync(binding, expected, ct);
         var data = json.Deserialize<ProviderSocketTelemetry>(IntegrationJson.Options) ?? throw new InvalidDataException("Missing socket state.");
         await access.EnsureAsync(ct);

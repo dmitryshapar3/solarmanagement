@@ -5,6 +5,7 @@
 @using DeyeSolar.Web.Redesign
 @using DeyeSolar.Web.Integrations
 @using DeyeSolar.Web.Auth
+@using SolarManagement.SmartSockets.Contracts
 @inject DeviceStatusSnapshot DeviceSnapshot
 @inject DeyeSolar.Domain.Interfaces.ISocketInventoryService Inventory
 @inject DeyeSolar.Web.Data.IAppSettingsReader SettingsReader
@@ -23,7 +24,8 @@
 @foreach(var device in _devices??[]){
  var facts=_listFacts.GetValueOrDefault(device.Id);var controlling=facts?.Details?.ControllingRules??[];var since=DevicePresentation.CurrentObservedStateSince(device,facts?.History);
  <div class="selection-card @(Id==device.Id?"selected":null)" @key="device.Id"><div class="toolbar"><a href="@DeviceUrl(device.Id)"><span class="device-icon @(device.Online&&device.StateKnown&&device.IsOn?"active":null)"><UiIcon Name="devices"/></span><h2>@device.Name</h2></a>
- @if(facts?.Details?.CanSwitch==true){<DeviceControl DeviceId="@device.Id" Name="@device.Name" Online="device.Online" IsOn="device.IsOn" StateKnown="device.StateKnown" OnAcknowledged="Refresh"/>}else{<UiSwitch Value="@(device.StateKnown&&device.IsOn)" Label="@T.Format("Switch {0}",device.Name)" Disabled="true"/>}</div>
+ @if(facts?.Details?.CanSwitch==true){<DeviceControl DeviceId="@device.Id" Name="@device.Name" Online="device.Online" IsOn="device.IsOn" StateKnown="device.StateKnown" OnAcknowledged="Refresh"/>}else{<UiSwitch Value="@(device.StateKnown&&device.IsOn)" Label="@T.Format("Switch {0}",device.Name)" Disabled="true"/>}
+ <DeviceRefreshControl DeviceId="@device.Id" OnRefreshed="ApplyRefresh"/></div>
  <div class="device-power">@(!device.Online?T["Offline"]:!device.StateKnown?T["Unknown"]:device.IsOn?T["On"]+" · "+T.Number(device.CurrentPowerW,"0")+" W":T["Off"])</div>
  @if(since is {} observedSince){<p class="device-state-since caption">@T["Device state observed"] · @T["From"] @T.Time(observedSince,_zone,"HH:mm zzz")</p>}
  <div class="device-list-facts"><span class="caption">@(facts?.Details?.ProviderDisplayName??T["Provider unavailable"])</span><StatusPill Kind="@(device.Online?"positive":"neutral")">@(device.Online?T["Online"]:T["Offline"])</StatusPill>
@@ -31,7 +33,7 @@
  @foreach(var rule in controlling.Where(rule=>rule.Enabled)){<a href="@($"/automations/{rule.Id}")"><StatusPill Kind="info">@T["Controlled by"] · @rule.Name</StatusPill></a>}</div></div>
 }
 @if(_devices?.Count==0){<UiCard><UiState Title="@T["No smart plugs yet"]" Message="@T["Connect a smart plug service, select your plugs and enable the connection."]"/></UiCard>}<UiButton Href="/settings/connections" Icon="plus" Variant="outline">@T["Add a smart plug"]</UiButton><p class="caption">@T["A provider acknowledgement confirms the command. The displayed state comes from the next device observation."]</p></div>
-@if(_detail is {} detail){<UiCard Title="@detail.Name"><div class="toolbar"><StatusPill Kind="@(detail.Device?.Online==true?"positive":"neutral")">@(detail.Device?.Online==true?T["Online"]:T["Unavailable"])</StatusPill>@if(detail.CanSwitch&&detail.Device is {} device){<DeviceControl DeviceId="@detail.Id" Name="@detail.Name" Online="device.Online" IsOn="device.IsOn" StateKnown="device.StateKnown" OnAcknowledged="Refresh"/>}</div><div class="detail-value">@(detail.Device is not {Online:true} ? T["Offline"] : !detail.Device.StateKnown ? T["Unknown"] : detail.Device.IsOn ? T["On"] : T["Off"])</div>@if(DevicePresentation.CurrentObservedStateSince(detail.Device,_history) is {} stateSince){<p class="device-state-since">@(detail.Device?.IsOn==true?T["On"]:T["Off"]) · @T["From"] @T.Time(stateSince,_zone)<small>@T["Device state observed"] · @T["Only recorded evidence contributes to on-duration. Unknown time stays unknown."]</small></p>}<div class="kpi-grid detail-kpis"><div><p class="kpi-label">@T["Power now"]</p><strong class="metric">@T.Number(detail.Device?.Online==true?detail.Device.CurrentPowerW:null,"0") W</strong></div><div><p class="kpi-label">@T["Last confirmed command"]</p><strong>@(detail.LastConfirmedSwitch is {} at?T.Time(at,_zone):T["Unavailable"])</strong></div></div>
+@if(_detail is {} detail){<UiCard Title="@detail.Name"><div class="toolbar"><StatusPill Kind="@(detail.Device?.Online==true?"positive":"neutral")">@(detail.Device?.Online==true?T["Online"]:T["Unavailable"])</StatusPill>@if(detail.CanSwitch&&detail.Device is {} device){<DeviceControl DeviceId="@detail.Id" Name="@detail.Name" Online="device.Online" IsOn="device.IsOn" StateKnown="device.StateKnown" OnAcknowledged="Refresh"/>}@if(detail.SupportsHistory){<DeviceRefreshControl @key="detail.Id" DeviceId="@detail.Id" OnRefreshed="ApplyRefresh"/>}</div><div class="detail-value">@(detail.Device is not {Online:true} ? T["Offline"] : !detail.Device.StateKnown ? T["Unknown"] : detail.Device.IsOn ? T["On"] : T["Off"])</div>@if(DevicePresentation.CurrentObservedStateSince(detail.Device,_history) is {} stateSince){<p class="device-state-since">@(detail.Device?.IsOn==true?T["On"]:T["Off"]) · @T["From"] @T.Time(stateSince,_zone)<small>@T["Device state observed"] · @T["Only recorded evidence contributes to on-duration. Unknown time stays unknown."]</small></p>}<div class="kpi-grid detail-kpis"><div><p class="kpi-label">@T["Power now"]</p><strong class="metric">@T.Number(detail.Device?.Online==true?detail.Device.CurrentPowerW:null,"0") W</strong></div><div><p class="kpi-label">@T["Last confirmed command"]</p><strong>@(detail.LastConfirmedSwitch is {} at?T.Time(at,_zone):T["Unavailable"])</strong></div></div>
 @if(_history is {} history){<DeviceTimeline Data="history" TimeZoneId="@_zone"/>}else{<p class="caption">@(_historyError is null?T["History is unavailable for this device."]:T.Translate(_historyError))</p>}
 @foreach(var rule in detail.ControllingRules){<a class="automation-strip" href="@($"/automations/{rule.Id}")"><UiIcon Name="automations"/><span><small>@(rule.PauseReason=="manual_override"&&!rule.Enabled?T["Manual control · rule paused"]:rule.Enabled?T["Controlled by"]:T["Paused automation"])</small><strong>@rule.Name</strong><span>@T.Format("On at {0}% · off at {1}%",rule.SocTurnOnThreshold,rule.SocTurnOffThreshold)</span></span><UiIcon Name="chevron"/></a>}
 @if(detail.ControllingRules.Any(rule=>rule.Enabled)){<p class="field-hint">@T["These enabled automations can change the device again."] @T.Format("An automation may switch it back within {0} seconds.",detail.ControllingRules.Where(rule=>rule.Enabled).Min(rule=>rule.IntervalSeconds))</p>}@if(DevicePresentation.ManuallyPaused(detail)){<p class="field-hint">@T["Paused since you switched this device by hand"]</p>}
@@ -71,6 +73,19 @@ else if(Id is not null&&!_loading){<UiCard><UiState Title="@T["Device not found"
  _devices=data.devices.Epoch==DeviceSnapshot.Epoch?data.devices.Devices:[];_listFacts=data.devices.Epoch==DeviceSnapshot.Epoch?data.facts:new Dictionary<string,DeviceFacts>(StringComparer.OrdinalIgnoreCase);_detail=data.detail;_history=data.history;_historyError=data.historyError;_configuration=data.configuration;_sources=data.sources;_editableAssociation=data.configuration is not null;_editableIdleOff=data.canEditIdle;_error=data.settingsError;
  if(!keepDraft){_name=_detail?.Name??"";_source=_detail?.SourceInverterId;_phase=_detail?.PhaseCount??1;_idleOff=_detail?.IdleOffRevision.HasValue==true;}
  },failed:_=>_error="Devices could not be loaded.",finished:()=>_loading=false);}
+ private void ApplyRefresh(SocketState state)
+ {
+     var now = Clock.GetUtcNow();
+     if (_devices is not null)
+         _devices = _devices.Select(device => DevicePresentation.WithObservation(device, state, now)).ToArray();
+     if (_detail is not { SupportsHistory: true } detail
+         || !Guid.TryParse(detail.Id, out var selected) || selected != state.DeviceId.Value)
+         return;
+
+     var current = detail.Device ?? _devices?.FirstOrDefault(device => Guid.TryParse(device.Id, out var id) && id == selected)
+         ?? new DeviceDto(detail.Id, detail.Name, "Socket", false, false, null);
+     _detail = detail with { Device = DevicePresentation.WithObservation(current, state, now) };
+ }
  private sealed record DeviceFacts(DeviceDetailsDto? Details,DeviceHistoryDto? History);
  private async Task<DeviceFacts> ReadFacts(string id,CancellationToken ct){DeviceDetailsDto? detail;try{detail=await Queries.DeviceAsync(id,ct);}catch(Exception)when(!ct.IsCancellationRequested){return new(null,null);}DeviceHistoryDto? history=null;try{if(detail?.SupportsHistory==true&&Guid.TryParse(id,out var device))history=await Queries.DeviceHistoryAsync(device,ct:ct);}catch(Exception)when(!ct.IsCancellationRequested){}return new(detail,history);}
  private void Source(ChangeEventArgs e)=>_source=Guid.TryParse(e.Value?.ToString(),out var id)?id:null;

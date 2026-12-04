@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Copy, PlugZap, X } from "lucide-react-native";
+import { Copy, PlugZap, RefreshCw, X } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
 import { useAuth } from "../../application/AuthContext";
 import { useLanguage } from "../../application/LanguageContext";
@@ -49,12 +49,20 @@ export function DeviceSheetScreen({ route, navigation }: NativeStackScreenProps<
   const details = resource.data?.details; const device = details?.device; const enabled = details?.controllingRules.filter(rule => rule.enabled) ?? [];
   const command = api.socketCommands.get(id); const busy = commands.busy(id) !== null || api.socketCommands.isRunning(id);
   const canPause = resource.data?.permissions.includes("ManageRules") === true;
-  const disabled = isDemo || resource.loading || Boolean(resource.error) || resource.data?.permissions.includes("ControlDevices") !== true || busy || !details?.canSwitch || !device?.online || !device.stateKnown || command?.status === "pending" || command?.status === "uncertain";
-  const epoch = api.sessionEpoch; const guard = useRef({ api, epoch, id, disabled, canPause }); guard.current = { api, epoch, id, disabled, canPause };
+  const disabled = isDemo || resource.loading || Boolean(resource.error) || resource.data?.permissions.includes("ControlDevices") !== true || busy || actions.busy === "refresh" || !details?.canSwitch || !device?.online || !device.stateKnown || command?.status === "pending" || command?.status === "uncertain";
+  const canRefresh = !isDemo && resource.data?.permissions.includes("ControlDevices") === true;
+  const epoch = api.sessionEpoch; const guard = useRef({ api, epoch, id, disabled, canPause, canRefresh }); guard.current = { api, epoch, id, disabled, canPause, canRefresh };
   const owns = () => guard.current.api === api && guard.current.epoch === api.sessionEpoch && epoch === api.sessionEpoch && guard.current.id === id;
   const allowed = (option?: RuleConflictChoice) => owns() && !guard.current.disabled && (option !== "pause" || guard.current.canPause);
   const requestSwitch = (isOn: boolean) => { if (!allowed()) return; if (enabled.length) setChoice(isOn); else void commands.send(id, isOn); };
   const choose = async (option: RuleConflictChoice) => { if (choice === null || !allowed(option)) return; await commands.send(id, choice, option); if (owns()) setChoice(null); };
+  const refreshDevice = () => {
+    if (!owns() || !guard.current.canRefresh || busy || api.socketCommands.isRunning(id)) return;
+    return actions.run("refresh", async context => {
+      await api.refreshDevice(id, context.signal);
+      if (context.isCurrent()) await reload();
+    }, { started: () => setError(null), failed: exception => setError(exception instanceof Error ? exception.message : "Unable to refresh the device.") });
+  };
   const rename = (value: string | null) => actions.run("name", async context => {
     await api.renameDevice(id, value); context.publish(() => setEditing(false)); await reload();
   }, { started: () => setError(null), failed: exception => setError(exception instanceof Error ? exception.message : "Unable to save the device name.") });
@@ -73,6 +81,7 @@ export function DeviceSheetScreen({ route, navigation }: NativeStackScreenProps<
     {resource.loading && !details ? <LoadingState /> : details ? <>
       <Text style={{ color: colors.ink2, fontSize: 13 }}>{details.providerDisplayName ?? t("Provider unavailable")}</Text>
       <View style={{ flexDirection: "row", gap: 8 }}><View style={{ flex: 1 }}><AppButton label="Off" variant={device?.stateKnown && !device.isOn ? "sun" : "quiet"} disabled={disabled} loading={commands.busy(id) === "off"} onPress={() => requestSwitch(false)} /></View><View style={{ flex: 1 }}><AppButton label="On" icon={PlugZap} variant={device?.stateKnown && device.isOn ? "sun" : "quiet"} disabled={disabled} loading={commands.busy(id) === "on"} onPress={() => requestSwitch(true)} /></View></View>
+      {canRefresh ? <AppButton label="Refresh device" icon={RefreshCw} variant="quiet" compact disabled={actions.busy !== null || busy} loading={actions.busy === "refresh"} onPress={() => void refreshDevice()} /> : null}
       <Text style={{ color: colors.ink2 }}>{device ? t(deviceStateLabel(device)) : t("Unknown")}{device?.currentPowerW !== null && device?.currentPowerW !== undefined ? ` · ${formatWatts(device.currentPowerW)}` : ""}</Text>
       <Text style={{color:colors.ink3,fontSize:13}}>{t("If an enabled automation controls this device, switching by hand offers pause or just this once.")}</Text>{device?.stateKnown && device.isOn && resource.data?.history?.intervals.at(-1)?.isOn===true ? <Text style={{color:colors.ink2,fontSize:13}}>{t("Latest observed on interval began {0}",formatDateTime(resource.data!.history!.intervals.at(-1)!.from))}</Text> : null}
       {details.lastConfirmedSwitch ? <Text style={{ color: colors.ink2, fontSize: 13 }}>{t("Provider acknowledged at {0}", formatDateTime(details.lastConfirmedSwitch))}</Text> : null}

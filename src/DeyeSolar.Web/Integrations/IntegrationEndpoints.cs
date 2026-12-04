@@ -122,6 +122,18 @@ public static class IntegrationEndpoints
             HttpContext context, IAntiforgery antiforgery, CancellationToken ct) => WriteAsync(context, antiforgery, () => service.SetEnabledAsync(id, true, request, context.User, ct)));
         api.MapPost("/integrations/{id:guid}/disable", (Guid id, IntegrationVersionGuard request, IntegrationSetupService service,
             HttpContext context, IAntiforgery antiforgery, CancellationToken ct) => WriteAsync(context, antiforgery, () => service.SetEnabledAsync(id, false, request, context.User, ct)));
+        api.MapPost("/devices/{id:guid}/refresh", async Task<IResult> (Guid id, DynamicSocketGateway gateway,
+            [Microsoft.AspNetCore.Mvc.FromServices] Redesign.RedesignQueries queries,
+            HttpContext context, IAntiforgery antiforgery, InteractiveSecurityContext security, CancellationToken ct) =>
+        {
+            return await WriteAsync(context, antiforgery, async () =>
+            {
+                security.BindOnce(context.User);
+                await security.EnsureAsync(InstallationPermission.ControlDevices, ct);
+                await gateway.RefreshDeviceForUserAsync(new(id), context.User.FindFirstValue(ClaimTypes.NameIdentifier)!, ct);
+                return await queries.DeviceAsync(id.ToString("D"), ct);
+            });
+        }).WithMetadata(new InstallationPermissionMetadata(InstallationPermission.ControlDevices));
         api.MapPost("/devices/{id:guid}/commands", (Guid id, IntegrationSocketCommandRequest request,
             [Microsoft.AspNetCore.Mvc.FromServices] Redesign.ManualOverrideService commands,
             HttpContext context, IAntiforgery antiforgery, InteractiveSecurityContext security, CancellationToken ct) => WriteAsync(context, antiforgery, async () =>

@@ -59,7 +59,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class HA:
-    def __init__(self, base, token, entities, device, bridge_id, transport=None):
+    def __init__(self, base, token, entities, device, bridge_id, transport=None, connection_status=None, refresh_entity=None):
         self.base = home_assistant_origin(base) if transport is None else None
         self.token = token
         if transport is None and (not token or len(token) > 1024 or any(c.isspace() for c in token)):
@@ -71,6 +71,11 @@ class HA:
             raise ValueError("Invalid pinned vehicle or bridge identity.")
         self.device, self.bridge_id = device, bridge_id
         self.transport = transport
+        self.connection_status = connection_status
+        if refresh_entity is not None and not re.fullmatch(r"button\.[a-z0-9_]{1,103}", refresh_entity):
+            raise ValueError("Invalid pinned refresh button.")
+        self.refresh_entity = refresh_entity
+        self.last_refresh_at = None
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()) if transport is None else None
         self.gate = threading.Lock()
         self.cache_gate = threading.Lock()
@@ -107,13 +112,28 @@ class HA:
                 plugged = {"connected": True, "disconnected": False}.get(str(value["plug"]).lower())
             unit = status["power"].get("attributes", {}).get("unit_of_measurement")
             watts = numeric(value["power"], 1000 if unit == "kW" else 1, 100000) if unit in ("W", "kW") else None
-            view = {"deviceId": self.bridge_id, "pluggedIn": plugged, "charging": can_charge, "powerWatts": watts,
+            online = self.connection_status() if self.connection_status is not None else all(value[k] not in ("unavailable", "unknown", None) for k in ("power", "charging", "plug"))
+            view = {"deviceId": self.bridge_id, "online": online, "pluggedIn": plugged, "charging": can_charge, "powerWatts": watts,
                     "batteryPercent": numeric(value["battery"], 1, 100), "targetPercent": numeric(value["target"], 1, 100),
                     "observedAt": stamp.isoformat() if stamp else None}
             change = timestamp(status["power"].get("last_changed"))
             result = (view, stamp, change)
             self.cached = (time.monotonic(), result)
             return result
+
+    def refresh(self):
+        if not self.refresh_entity:
+            raise ValueError("The Audi refresh button is not configured.")
+        if not self.gate.acquire(blocking=False):
+            return self.read()[0]
+        try:
+            now = time.monotonic()
+            if self.last_refresh_at is None or now - self.last_refresh_at >= 60:
+                self.last_refresh_at = now
+                self.request("/api/services/button/press", {"entity_id": self.refresh_entity}, timeout=34)
+            return self.read(cache=False)[0]
+        finally:
+            self.gate.release()
 
     def change(self, command, desired):
         if not self.gate.acquire(blocking=False):
@@ -124,7 +144,7 @@ class HA:
             if command in self.seen:
                 return {"status": "uncertain"}
             before, stamp, changed = self.read(cache=False)
-            if not stamp or not 0 <= (now - stamp).total_seconds() <= 480 or before["pluggedIn"] is not True:
+            if before.get("online") is False or not stamp or not 0 <= (now - stamp).total_seconds() <= 480 or before["pluggedIn"] is not True:
                 return {"status": "rejected"}
             power = before["powerWatts"]
             if power is None or before["charging"] is None or (power > 0) != before["charging"]:
@@ -152,7 +172,7 @@ class HA:
                 try:
                     current, updated, power_changed = self.read(cache=False)
                     power = current["powerWatts"]
-                    if (current["pluggedIn"] is True and current["charging"] == desired
+                    if (current.get("online") is not False and current["pluggedIn"] is True and current["charging"] == desired
                             and power is not None and (power > 0) == desired
                             and updated and updated > stamp and updated >= sent - dt.timedelta(seconds=3)
                             and power_changed and (changed is None or power_changed > changed)
@@ -212,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in ("/start", "/stop"):
+        if self.path not in ("/start", "/stop", "/refresh"):
             self.respond(404, {"error": "not_found"})
             return
         try:
@@ -220,11 +240,20 @@ class Handler(BaseHTTPRequestHandler):
             if not 1 <= length <= 1024:
                 raise ValueError
             body = json.loads(self.rfile.read(length))
-            command = body["commandId"]
-            if canonical_uuid(command) != command or body["deviceId"] != self.server.ha.bridge_id:
+            if body["deviceId"] != self.server.ha.bridge_id:
                 raise ValueError
+            if self.path != "/refresh":
+                command = body["commandId"]
+                if canonical_uuid(command) != command:
+                    raise ValueError
         except (ValueError, KeyError, TypeError):
             self.respond(400, {"error": "invalid_command"})
+            return
+        if self.path == "/refresh":
+            try:
+                self.respond(200, self.server.ha.refresh())
+            except (OSError, ValueError, KeyError, TypeError):
+                self.respond(503, {"error": "telemetry_refresh_unavailable"})
             return
         try:
             result = self.server.ha.change(command, self.path == "/start")
@@ -246,7 +275,7 @@ def main():
         raise ValueError("Invalid bridge key.")
     cfg = json.loads(Path(os.environ["AUDI_BRIDGE_CONFIG"]).read_text())
     token = Path(os.environ["AUDI_HA_TOKEN_FILE"]).read_text().strip()
-    ha = HA(cfg["haOrigin"], token, cfg["entities"], cfg["haDeviceId"], cfg["bridgeDeviceId"])
+    ha = HA(cfg["haOrigin"], token, cfg["entities"], cfg["haDeviceId"], cfg["bridgeDeviceId"], refresh_entity=cfg.get("refreshEntity"))
     path = Path("/run/smartsolar-audi/bridge.sock")
     try:
         if path.exists() and stat.S_ISSOCK(path.lstat().st_mode):

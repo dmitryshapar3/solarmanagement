@@ -12,7 +12,7 @@ namespace SolarManagement.Providers.AudiCharger;
 public sealed class AudiChargerProvider : IIntegrationWorkerProvider
 {
     public const string ProviderId = "audi.charger";
-    public static IReadOnlyList<string> Operations { get; } = ["test", "discover", "socket.inventory", "socket.read", "socket.set"];
+    public static IReadOnlyList<string> Operations { get; } = ["test", "discover", "socket.inventory", "socket.read", "socket.refresh", "socket.set"];
     public int MinimumOperationTimeoutSeconds => 110;
     private const string SocketPath = "/run/smartsolar-audi/bridge.sock";
     private readonly HttpClient _http;
@@ -60,6 +60,14 @@ public sealed class AudiChargerProvider : IIntegrationWorkerProvider
             || (parameters.TryGetProperty("channel", out var channel) && channel.ValueKind != JsonValueKind.Null && channel.GetString() != ""))
             throw new InvalidOperationException("The selected Audi is no longer bound to this bridge.");
         if (method == "socket.read") return IntegrationJson.Element(telemetry);
+        if (method == "socket.refresh")
+        {
+            var refreshed = await CallAsync<BridgeState>(HttpMethod.Post, "/refresh", new { deviceId = telemetry.RemoteId }, ct);
+            var reading = Normalize(refreshed, _clock.GetUtcNow());
+            if (reading.RemoteId != telemetry.RemoteId)
+                throw new InvalidDataException("Audi bridge identity changed while refreshing.");
+            return IntegrationJson.Element(reading);
+        }
         if (method != "socket.set") throw new InvalidOperationException("Unsupported Audi charger operation.");
         if (!Guid.TryParseExact(parameters.GetProperty("commandId").GetString(), "D", out var id) || id == Guid.Empty)
             throw new ArgumentException("A valid command ID is required.");
@@ -100,7 +108,7 @@ public sealed class AudiChargerProvider : IIntegrationWorkerProvider
     {
         if (!Guid.TryParseExact(state.DeviceId, "D", out var id) || id == Guid.Empty)
             throw new InvalidDataException("Invalid Audi bridge identity.");
-        var fresh = state.ObservedAt is { } time && time <= now && now - time <= TimeSpan.FromMinutes(8);
+        var fresh = state.Online != false && state.ObservedAt is { } time && time <= now && now - time <= TimeSpan.FromMinutes(8);
         var watts = state.PowerWatts is >= 0 and <= 100_000 ? state.PowerWatts : null;
         bool? charging = (fresh, state.PluggedIn, state.Charging, watts) switch
         {
@@ -108,7 +116,7 @@ public sealed class AudiChargerProvider : IIntegrationWorkerProvider
             (true, _, false, 0) => false,
             _ => null
         };
-        return new(id.ToString("D"), null, charging, charging.HasValue, fresh ? watts : null,
+        return new(id.ToString("D"), null, charging, state.Online ?? charging.HasValue, fresh ? watts : null,
             fresh ? state.ObservedAt : null, now)
         {
             // The aggregate car timestamp is not an exact timestamp for a watts sample.
@@ -118,6 +126,6 @@ public sealed class AudiChargerProvider : IIntegrationWorkerProvider
 
     public ValueTask DisposeAsync() { _http.Dispose(); return ValueTask.CompletedTask; }
     public sealed record BridgeState(string DeviceId, bool? PluggedIn, bool? Charging, int? PowerWatts,
-        int? BatteryPercent, int? TargetPercent, DateTimeOffset? ObservedAt);
+        int? BatteryPercent, int? TargetPercent, DateTimeOffset? ObservedAt, bool? Online = null);
     private sealed record BridgeResult(string Status, BridgeState? State);
 }
