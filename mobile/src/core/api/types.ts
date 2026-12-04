@@ -56,7 +56,7 @@ export type Device = {
   cloudName?: string | null;
   localName?: string | null;
   operationalStatus?: "charging" | "active" | "idle" | "error" | "unknown" | null;
-  operationalErrorCode?: "audi_charging_error" | null;
+  operationalErrorCode?: "audi_charging_error" | "device_reported_error" | null;
 };
 
 export type IntegrationKind = "openmeteo" | "pse";

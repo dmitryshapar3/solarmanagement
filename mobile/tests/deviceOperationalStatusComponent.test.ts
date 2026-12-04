@@ -32,6 +32,10 @@ test("mobile device tiles keep connection, operation and reported watts independ
     assert.ok(statusTexts(renderer!).includes("Device reported an error · 0 W"));
     assert.ok(!statusTexts(renderer!).join(" ").includes("audi_charging_error"));
     assert.equal(renderer!.root.findByType("NativeSwitch").props.disabled, true, "status does not mark the switch state known");
+    const shellyFault: Device = { ...device, id: "plug", name: "Shelly", operationalErrorCode: "device_reported_error" };
+    await act(async () => { renderer!.update(React.createElement(DeviceRow, { ...props, device: shellyFault })); });
+    assert.ok(statusTexts(renderer!).includes("Device reported an error · 0 W"));
+    assert.ok(!statusTexts(renderer!).join(" ").includes("device_reported_error"));
     const cases = [
       { status: "charging", watts: 2300, online: true, display: "Charging · 2.3 kW" },
       { status: "active", watts: 400, online: true, display: "Load active · 400 W" },
