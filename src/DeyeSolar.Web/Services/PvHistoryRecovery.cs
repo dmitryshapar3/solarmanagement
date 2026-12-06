@@ -10,11 +10,36 @@ using SolarManagement.Integrations.Contracts;
 
 namespace DeyeSolar.Web.Services;
 
-internal sealed record PvRecoveryCursor(DateTimeOffset Through, DateTimeOffset NextAttempt, int Failures, string Source, DateTimeOffset RecentDue = default);
+internal sealed record PvRecoveryCursor(DateTimeOffset Through, DateTimeOffset NextAttempt, int Failures, string Source, DateTimeOffset RecentDue = default, int RecentOffset = 0, int RecentFailures = 0, DateTimeOffset RecentAnchor = default);
 
 internal static class PvRecoveryPolicy
 {
     public static readonly TimeSpan Window = TimeSpan.FromHours(12);
+    private const int RecentSlices = 4;
+    private static readonly TimeSpan RecentInterval = TimeSpan.FromMinutes(15);
+
+    public static (DateTimeOffset Start, DateTimeOffset End) RecentWindow(PvRecoveryCursor cursor, DateTimeOffset now)
+    {
+        var offset = Math.Clamp(cursor.RecentOffset, 0, RecentSlices - 1);
+        var stable = FloorHour(now.AddHours(-1));
+        var anchor = offset == 0 && cursor.RecentFailures == 0 || cursor.RecentAnchor == default
+            ? stable : cursor.RecentAnchor;
+        var end = anchor - offset * Window;
+        return (end - Window, end);
+    }
+
+    public static PvRecoveryCursor NextRecent(PvRecoveryCursor cursor, DateTimeOffset now, bool failed, bool supported)
+    {
+        var anchor = RecentWindow(cursor, now).End + Math.Clamp(cursor.RecentOffset, 0, RecentSlices - 1) * Window;
+        if (!supported)
+            return cursor with { RecentDue = now.AddHours(12), RecentFailures = 0, RecentOffset = 0, RecentAnchor = default };
+        if (failed && cursor.RecentFailures < 2)
+            return cursor with { RecentDue = now.AddMinutes(5 * (1 << cursor.RecentFailures)),
+                RecentFailures = cursor.RecentFailures + 1, RecentAnchor = anchor };
+        var next = (Math.Clamp(cursor.RecentOffset, 0, RecentSlices - 1) + 1) % RecentSlices;
+        return cursor with { RecentDue = now + RecentInterval, RecentFailures = 0,
+            RecentOffset = next, RecentAnchor = next == 0 ? default : anchor };
+    }
     public static bool Matches(SolarEstimateOptions config, InverterConnectionOptions source) =>
         config.SolarPowerIsPvDcConfirmed && config.ConfirmedInverterKey == source.DeviceKey && Guid.TryParse(source.DeviceKey, out _);
 
@@ -57,10 +82,10 @@ public sealed class PvHistoryRecovery(ISolarHistoryStore liveHistory, DynamicInv
             try { stored = JsonSerializer.Deserialize<PvRecoveryCursor>(state.Value); }
             catch (JsonException) { logger.LogWarning("Reloading an invalid PV recovery cursor."); }
         var cursor = PvRecoveryPolicy.Select(now, stored, fingerprint);
-        if (cursor.NextAttempt > now) return;
         var recent = cursor.RecentDue != default && now >= cursor.RecentDue;
-        var windowEnd = recent ? PvRecoveryPolicy.FloorHour(now.AddHours(-1)) : cursor.Through;
-        var start = windowEnd - (recent ? TimeSpan.FromHours(2) : PvRecoveryPolicy.Window);
+        if (!recent && cursor.NextAttempt > now) return;
+        var (start, windowEnd) = recent ? PvRecoveryPolicy.RecentWindow(cursor, now) :
+            (cursor.Through - PvRecoveryPolicy.Window, cursor.Through);
         var from = start.AddMinutes(-10);
         var through = windowEnd.AddMinutes(10);
         ProviderPvHistory? batch = null;
@@ -84,6 +109,7 @@ public sealed class PvHistoryRecovery(ISolarHistoryStore liveHistory, DynamicInv
         if (!IsCurrent()) return;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (!await IntegrationPersistenceGuard.LockCurrentAsync(db, id, device.Revision, device.Generation, ct) || !IsCurrent()) return;
+        var inserted = 0;
         if (batch is not null)
         {
             var present = await db.Readings.AsNoTracking().Where(r => r.SolarDeviceSn == device.DeviceKey && r.SolarPowerValid
@@ -91,8 +117,11 @@ public sealed class PvHistoryRecovery(ISolarHistoryStore liveHistory, DynamicInv
                 .Select(r => r.SolarObservedAt!.Value).Distinct().ToListAsync(ct);
             var existing = present.ToHashSet();
             foreach (var s in batch.PvSamples.OrderBy(s => s.ObservedAt))
-                if (existing.Add(s.ObservedAt.UtcDateTime)) db.Readings.Add(new Reading
+                if (existing.Add(s.ObservedAt.UtcDateTime))
                 {
+                    inserted++;
+                    db.Readings.Add(new Reading
+                    {
                     InverterId = id,
                     ConfigurationRevision = device.Revision,
                     RuntimeGeneration = device.Generation,
@@ -102,14 +131,18 @@ public sealed class PvHistoryRecovery(ISolarHistoryStore liveHistory, DynamicInv
                     SolarPowerValid = true,
                     SolarProduction = s.PowerWatts,
                     DataSource = "DeyePvArchive"
-                });
+                    });
+                }
         }
         if (state is null) db.AppSettings.Add(state = new AppSetting { Section = Section, Key = Key });
-        var next = recent && supported
-            ? cursor with { RecentDue = now.AddMinutes(failed ? 10 : 30) }
+        var next = recent
+            ? PvRecoveryPolicy.NextRecent(cursor, now, failed, supported)
             : PvRecoveryPolicy.Next(cursor, now, failed, supported);
         state.Value = JsonSerializer.Serialize(next);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        if (recent && batch is not null)
+            logger.LogInformation("PV recent archive {FromUtc:o}–{ThroughUtc:o}: {SourceSamples} source samples, {InsertedSamples} missing samples filled.",
+                start, windowEnd, batch.PvSamples.Count, inserted);
     }
 }

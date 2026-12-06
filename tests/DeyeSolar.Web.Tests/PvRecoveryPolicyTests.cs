@@ -45,4 +45,38 @@ public sealed class PvRecoveryPolicyTests
         Assert.Equal(inside, PvRecoveryPolicy.Select(Now, inside, "provider"));
         Assert.Equal(initial.Through, PvRecoveryPolicy.Select(Now, inside with { Through = initial.Through.AddDays(-90) }, "provider").Through);
     }
+
+    [Fact]
+    public void RecentRetryVisits48HoursInAdjacentWindowsWithoutMovingHistoricalCursor()
+    {
+        var now = Now;
+        var cursor = PvRecoveryPolicy.Select(now, null, "provider");
+        var historical = cursor.Through;
+        var anchor = PvRecoveryPolicy.RecentWindow(cursor, now).End;
+        for (var index = 0; index < 4; index++)
+        {
+            var (start, end) = PvRecoveryPolicy.RecentWindow(cursor, now);
+            Assert.Equal(anchor.AddHours(-12 * index), end);
+            Assert.Equal(end.AddHours(-12), start);
+            cursor = PvRecoveryPolicy.NextRecent(cursor, now, failed: false, supported: true);
+            cursor = JsonSerializer.Deserialize<PvRecoveryCursor>(JsonSerializer.Serialize(cursor))!;
+            now = cursor.RecentDue;
+            Assert.Equal(historical, cursor.Through);
+        }
+        Assert.Equal(0, cursor.RecentOffset);
+        Assert.Equal(default, cursor.RecentAnchor);
+    }
+
+    [Fact]
+    public void RecentTransportFailureRetriesTheIdenticalSliceAcrossAnHourBoundary()
+    {
+        var now = new DateTimeOffset(2026, 12, 3, 20, 58, 0, TimeSpan.Zero);
+        var cursor = PvRecoveryPolicy.Select(now, null, "provider");
+        var expected = PvRecoveryPolicy.RecentWindow(cursor, now);
+        var retry = PvRecoveryPolicy.NextRecent(cursor, now, failed: true, supported: true);
+        Assert.Equal(expected, PvRecoveryPolicy.RecentWindow(retry, retry.RecentDue));
+        Assert.Equal(cursor.Through, retry.Through);
+        var unsupported = PvRecoveryPolicy.NextRecent(cursor, now, failed: false, supported: false);
+        Assert.Equal(now.AddHours(12), unsupported.RecentDue);
+    }
 }
