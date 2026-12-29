@@ -145,6 +145,21 @@ public class ExportReadingStoreTests
     }
 
     [SqlServerFact]
+    public async Task GapRecoveryPreservesConcurrentLiveDataAndDoesNotTouchTheSameArchiveRowTwice()
+    {
+        await using var database = await Database.CreateAsync();
+        await database.Store.SavePollingAsync(Poll(300, Start.AddMinutes(2)), default);
+        ExportGridSample[] batch = [new(Start, -900), new(Start.AddMinutes(5), 500)];
+        await database.Store.InsertMissingHistoryAsync("selected", batch, Start.AddHours(1), default);
+        await database.Store.InsertMissingHistoryAsync("selected", batch, Start.AddHours(2), default);
+        await using var db = database.Factory.CreateDbContext();
+        var rows = await db.ExportReadings.OrderBy(row => row.ObservedAt).ToArrayAsync();
+        Assert.Equal(2, rows.Length);
+        Assert.Equal((300, Start.AddMinutes(2).UtcDateTime), (rows[0].GridPowerWatts, rows[0].PolledAt));
+        Assert.Equal((500, Start.AddHours(1).UtcDateTime), (rows[1].GridPowerWatts, rows[1].PolledAt));
+    }
+
+    [SqlServerFact]
     public async Task ConcurrentOverlappingBatchesKeepOneLatestCorrectionAndRespectNeighbors()
     {
         await using var database = await Database.CreateAsync();

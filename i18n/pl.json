@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Nie udało się odświeżyć stanu urządzenia.",
   "Device status is temporarily unavailable.": "Stan urządzenia jest chwilowo niedostępny.",
   "Load active": "Obciążenie aktywne",
-  "Device reported an error": "Urządzenie zgłosiło błąd"
+  "Device reported an error": "Urządzenie zgłosiło błąd",
+  "Supplier invoice": "Faktura od sprzedawcy",
+  "Electricity supply": "Sprzedaż energii elektrycznej",
+  "Distribution charges": "Opłaty dystrybucyjne",
+  "Variable charges": "Opłaty zmienne",
+  "Total including VAT": "Razem z VAT",
+  "Deposit used": "Wykorzystany depozyt prosumencki",
+  "Amount due": "Do zapłaty",
+  "Paid on {0}": "Zapłacono {0}",
+  "Invoice import minus measured purchases": "Pobór z faktury minus zakup według pomiarów",
+  "Estimated tariff from settings for periods without a verified rate.": "Dla okresów bez potwierdzonej stawki stosujemy szacunkową taryfę z ustawień.",
+  "Hours with gaps · {0}": "Godziny z lukami · {0}",
+  "Missing export values for {0} h": "Brak wyceny energii oddanej do sieci za {0} godz.",
+  "Only completed hours with readings are compared with the invoice.": "Z fakturą porównujemy tylko zakończone godziny, dla których mamy odczyty.",
+  "Time without readings": "Czas bez odczytów",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "W pominiętych fragmentach niepełnych godzin odnotowano pobór {0} kWh i oddanie {1} kWh.",
+  "Remaining difference including those segments": "Pozostała różnica po uwzględnieniu tych fragmentów",
+  "Invoice minus estimate before deposits": "Kwota faktury minus szacunek przed rozliczeniem depozytu"
 }

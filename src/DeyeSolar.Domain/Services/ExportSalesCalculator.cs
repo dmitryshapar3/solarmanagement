@@ -5,7 +5,7 @@ namespace DeyeSolar.Domain.Services;
 public static class ExportSalesCalculator
 {
     public const decimal DepositMultiplier = 1.23m;
-    private static readonly TimeSpan MaximumSampleGap = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan MaximumSampleGap = TimeSpan.FromMinutes(10);
 
     public static ExportSaleHour CalculateHour(DateTimeOffset start, IReadOnlyList<ExportGridSample> samples,
         IReadOnlyList<ExportPriceInterval> prices, bool payNegativePrices = false)
@@ -14,7 +14,11 @@ public static class ExportSalesCalculator
         var energy = Integrate(start, start.AddHours(1), samples);
         var value = ValueEnergy(start, energy.CreditedExportKwh, prices, payNegativePrices);
         return new(start, energy.ExportKwh, energy.ImportKwh, energy.CreditedExportKwh,
-            value.EnergyValuePln, energy.ObservedSeconds, value.AveragePricePlnPerKwh);
+            value.EnergyValuePln, energy.ObservedSeconds, value.AveragePricePlnPerKwh)
+        {
+            PartialImportKwh = energy.PartialImportKwh,
+            PartialExportKwh = energy.PartialExportKwh
+        };
     }
 
     public static ExportSaleProgress CalculateProgress(DateTimeOffset start, DateTimeOffset through,
@@ -61,12 +65,13 @@ public static class ExportSalesCalculator
         }
 
         var seconds = (int)(coveredTicks / TimeSpan.TicksPerSecond);
-        // Gaps cannot be assigned to a tariff interval or certified as zero export.
-        if (coveredTicks != (end - start).Ticks)
-            return new(null, null, null, seconds);
         // Convert the accumulated watt-ticks once, avoiding recurring decimal hours per sample.
         var export = exportArea / (TimeSpan.TicksPerHour * 1000m);
         var import = importArea / (TimeSpan.TicksPerHour * 1000m);
+        // The unobserved segment could change both the sign and the value of the hour.
+        // Keep evidence for reconciliation separate from all billable quantities.
+        if (coveredTicks != (end - start).Ticks)
+            return new(null, null, null, seconds, coveredTicks > 0 ? import : null, coveredTicks > 0 ? export : null);
         return new(export, import, Math.Max(0, export - import), seconds);
     }
 
@@ -110,7 +115,7 @@ public static class ExportSalesCalculator
     }
 
     private sealed record IntegratedEnergy(decimal? ExportKwh, decimal? ImportKwh,
-        decimal? CreditedExportKwh, int ObservedSeconds);
+        decimal? CreditedExportKwh, int ObservedSeconds, decimal? PartialImportKwh = null, decimal? PartialExportKwh = null);
 
     private static decimal? EstimateDeposit(decimal? energyValue) => energyValue * DepositMultiplier;
 

@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Stav zařízení se nepodařilo obnovit.",
   "Device status is temporarily unavailable.": "Stav zařízení je dočasně nedostupný.",
   "Load active": "Aktivní zátěž",
-  "Device reported an error": "Zařízení nahlásilo chybu"
+  "Device reported an error": "Zařízení nahlásilo chybu",
+  "Supplier invoice": "Faktura od dodavatele",
+  "Electricity supply": "Dodávka elektřiny",
+  "Distribution charges": "Poplatky za distribuci",
+  "Variable charges": "Variabilní poplatky",
+  "Total including VAT": "Celkem včetně DPH",
+  "Deposit used": "Čerpáno z depozitu",
+  "Amount due": "K úhradě",
+  "Paid on {0}": "Zaplaceno dne {0}",
+  "Invoice import minus measured purchases": "Odběr dle faktury minus nákup podle měření",
+  "Estimated tariff from settings for periods without a verified rate.": "Pro období bez ověřené sazby se použije odhadovaný tarif z nastavení.",
+  "Hours with gaps · {0}": "Hodiny s mezerami · {0}",
+  "Missing export values for {0} h": "Chybí ocenění dodávky do sítě za {0} h",
+  "Only completed hours with readings are compared with the invoice.": "S fakturou porovnáváme jen ukončené hodiny, za které máme naměřené údaje.",
+  "Time without readings": "Doba bez měření",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "Ve vynechaných úsecích neúplných hodin byl naměřen odběr {0} kWh a dodávka {1} kWh.",
+  "Remaining difference including those segments": "Zbývající rozdíl po započtení těchto úseků",
+  "Invoice minus estimate before deposits": "Faktura minus odhad před započtením kreditu"
 }

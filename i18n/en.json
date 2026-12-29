@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Device status could not be refreshed.",
   "Device status is temporarily unavailable.": "Device status is temporarily unavailable.",
   "Load active": "Load active",
-  "Device reported an error": "Device reported an error"
+  "Device reported an error": "Device reported an error",
+  "Supplier invoice": "Supplier invoice",
+  "Electricity supply": "Electricity supply",
+  "Distribution charges": "Distribution charges",
+  "Variable charges": "Variable charges",
+  "Total including VAT": "Total including VAT",
+  "Deposit used": "Deposit used",
+  "Amount due": "Amount due",
+  "Paid on {0}": "Paid on {0}",
+  "Invoice import minus measured purchases": "Invoice import minus measured purchases",
+  "Estimated tariff from settings for periods without a verified rate.": "Estimated tariff from settings for periods without a verified rate.",
+  "Hours with gaps · {0}": "Hours with gaps · {0}",
+  "Missing export values for {0} h": "Missing export values for {0} h",
+  "Only completed hours with readings are compared with the invoice.": "Only completed hours with readings are compared with the invoice.",
+  "Time without readings": "Time without readings",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.",
+  "Remaining difference including those segments": "Remaining difference including those segments",
+  "Invoice minus estimate before deposits": "Invoice minus estimate before deposits"
 }

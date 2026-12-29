@@ -1,12 +1,65 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
+using DeyeSolar.Web.Data;
+using DeyeSolar.Web.Services;
 using Microsoft.Playwright;
 
 namespace DeyeSolar.Web.Tests;
 
 public sealed class EnergyFiltersBrowserTests
 {
+    [SqlServerFact]
+    public async Task BalanceShowsInvoiceSeparatelyFromUnknownReadingsAndKeepsCsvDatesAndPrivacy()
+    {
+        await using var app = await BrowserBillingTests.ProductionApp.StartAsync();
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-2));
+        var first = new DateOnly(date.Year, date.Month, 2);
+        var last = first.AddMonths(1).AddDays(-2);
+        var invoice = new GridInvoice(first, last, "UTC", new(10, 4, 6, 23, [1m]), 100, 0,
+            GrossPln: 143, DepositUsedPln: 3, PaidOn: last.AddDays(3));
+        await using (var db = new DeyeSolarDbContext(app.DatabaseOptions, "browser-billing-site"))
+        {
+            db.AppSettings.Add(new() { Section = GridInvoiceStore.Section,
+                Key = first.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                Value = JsonSerializer.Serialize(invoice, JsonSerializerOptions.Web) });
+            await db.SaveChangesAsync();
+        }
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
+        await using var context = await browser.NewContextAsync(new() { Locale = "en-US", ViewportSize = new() { Width = 390, Height = 844 } });
+        await context.RouteAsync("**/*", route => route.Request.Url.StartsWith(app.Address, StringComparison.Ordinal)
+            ? route.ContinueAsync() : route.AbortAsync());
+        var page = await context.NewPageAsync();
+        await page.GotoAsync(app.Address + "/signin?mode=password");
+        await page.GetByLabel("Username, email or phone", new() { Exact = true }).FillAsync("billing-browser@example.test");
+        await page.GetByLabel("Password", new() { Exact = true }).FillAsync("Browser billing password 42!");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(app.Address + "/");
+        var path = "/energy/balance?period=month&date=" + first.AddDays(-1).ToString("yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture);
+        await page.GotoAsync(app.Address + path);
+        await Assertions.Expect(page.GetByTestId("balance-fixed")).ToContainTextAsync("20.00");
+        await Assertions.Expect(page.GetByTestId("balance-total")).ToContainTextAsync("—");
+        await Assertions.Expect(page.GetByTestId("invoice-due")).ToContainTextAsync("140.00");
+        await Assertions.Expect(page.GetByTestId("invoice-gross-difference")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("supplier-invoice")).ToContainTextAsync("Paid on");
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+        var api = await context.APIRequest.GetAsync(app.Address + "/api" + path);
+        Assert.True(api.Ok);
+        Assert.Contains("no-store", api.Headers["cache-control"]);
+        using var data = JsonDocument.Parse(await api.TextAsync());
+        Assert.Equal(140m, data.RootElement.GetProperty("invoice").GetProperty("duePln").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, data.RootElement.GetProperty("total").GetProperty("purchasedKwh").ValueKind);
+        var csv = await context.APIRequest.GetAsync(app.Address + "/api" + path.Replace("balance?", "balance.csv?"));
+        Assert.True(csv.Ok);
+        var rows = (await csv.TextAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(last.DayNumber - first.DayNumber + 2, rows.Length);
+        Assert.StartsWith("\"" + first.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), rows[1]);
+        await using var anonymous = await playwright.APIRequest.NewContextAsync();
+        Assert.Equal(401, (await anonymous.GetAsync(app.Address + "/api" + path)).Status);
+    }
+
     [SqlServerFact]
     public async Task BothEnergyTabsKeepMonthCustomAndFutureWindowsOnDesktopAndMobile()
     {

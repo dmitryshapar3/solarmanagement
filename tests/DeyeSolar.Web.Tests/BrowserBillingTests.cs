@@ -28,7 +28,7 @@ public class BrowserBillingTests
     [SqlServerTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UnknownBrowserRouteStaysPublicAndNavigableWithoutTenantServices(bool signedIn)
+    public async Task BrowserFallbackRequiresLoginAndKeepsUnknownRoutesNavigable(bool signedIn)
     {
         await using var app = await ProductionApp.StartAsync();
         using var playwright = await Playwright.CreateAsync();
@@ -49,13 +49,23 @@ public class BrowserBillingTests
             await page.WaitForURLAsync(app.Address + "/");
         }
         await page.GotoAsync(app.Address + "/visual-qa-not-found");
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Not found", Exact = true })).ToBeVisibleAsync();
-        Assert.Equal(0, await page.Locator(".app-shell").CountAsync());
-        var home = page.GetByRole(AriaRole.Link, new() { Name = "Go to Home", Exact = true });
-        await Assertions.Expect(home).ToHaveAttributeAsync("href", signedIn ? "/" : "/signin");
-        await home.ClickAsync();
-        if (signedIn) await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Home", Exact = true })).ToBeVisibleAsync();
-        else await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/signin(?:\\?|$)"));
+        if (signedIn)
+        {
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Not found", Exact = true })).ToBeVisibleAsync();
+            Assert.Equal(0, await page.Locator(".app-shell").CountAsync());
+            var home = page.GetByRole(AriaRole.Link, new() { Name = "Go to Home", Exact = true });
+            await Assertions.Expect(home).ToHaveAttributeAsync("href", "/");
+            await home.ClickAsync();
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Home", Exact = true })).ToBeVisibleAsync();
+        }
+        else
+        {
+            Assert.Equal("/signin", new Uri(page.Url).AbsolutePath);
+            await page.GotoAsync(app.Address + "/energy/balance?period=month&date=2026-11-01");
+            Assert.Equal("/signin", new Uri(page.Url).AbsolutePath);
+            await Assertions.Expect(page.Locator(".app-shell")).ToHaveCountAsync(0);
+            await Assertions.Expect(page.GetByTestId("supplier-invoice")).ToHaveCountAsync(0);
+        }
         await Assertions.Expect(page.Locator("#blazor-error-ui")).ToBeHiddenAsync();
         Assert.DoesNotContain(circuitErrors, error => error.Contains("authenticated installation must be bound", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(circuitErrors, error => error.Contains("System.InvalidOperationException", StringComparison.Ordinal));

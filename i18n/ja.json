@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "デバイスの状態を更新できませんでした。",
   "Device status is temporarily unavailable.": "デバイスの状態は一時的に取得できません。",
   "Load active": "負荷あり",
-  "Device reported an error": "デバイスからエラーが報告されました"
+  "Device reported an error": "デバイスからエラーが報告されました",
+  "Supplier invoice": "電力会社の請求書",
+  "Electricity supply": "電気料金",
+  "Distribution charges": "配電料金",
+  "Variable charges": "従量料金",
+  "Total including VAT": "合計（付加価値税込み）",
+  "Deposit used": "預り金からの充当額",
+  "Amount due": "お支払い額",
+  "Paid on {0}": "{0} に支払い済み",
+  "Invoice import minus measured purchases": "請求書の買電量から実測買電量を引いた差",
+  "Estimated tariff from settings for periods without a verified rate.": "単価が未確認の期間には、設定の推定料金を使用します。",
+  "Hours with gaps · {0}": "欠測のある時間帯 · {0}",
+  "Missing export values for {0} h": "{0} 時間分の売電額が未算出です",
+  "Only completed hours with readings are compared with the invoice.": "終了した時間帯のうち、計測値がある時間のみを請求書と比較します。",
+  "Time without readings": "欠測時間",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "欠測のある時間帯のうち集計から除外した区間では、買電 {0} kWh、売電 {1} kWh を記録しました。",
+  "Remaining difference including those segments": "これらの区間を含めた残りの差",
+  "Invoice minus estimate before deposits": "預け金の適用前の請求額と推定額の差"
 }

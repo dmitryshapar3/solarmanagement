@@ -26,8 +26,10 @@
             <small>@T["Purchase cost"]: @T.Number(total.PurchasePln) PLN</small>
         </div>
         <div class="kpi">
-            <div class="kpi-label">@T["Fixed fees"]</div>
+            <div class="kpi-label">@(data.Sales.Request.Period == ExportSalesPeriod.Day ? T["Monthly fixed fees, gross"] : T["Fixed fees"])</div>
             <div class="kpi-value" data-testid="balance-fixed">@T.Number(data.FixedFeesDisplayPln)<small> PLN</small></div>
+            @if (data.Sales.Request.Period == ExportSalesPeriod.Day && total.FixedFeesPln is { } posted)
+            { <small>@T.Time(total.Start, data.Sales.TimeZoneId, "d MMM") · @T["Fixed fees"] @T.Number(posted) PLN</small> }
             <small>@T["The full monthly fee is booked at the start of the reporting period."]</small>
         </div>
         <div class="kpi">
@@ -36,7 +38,7 @@
             <small>@T["Exported to grid"]</small>
         </div>
         <div class="kpi">
-            <div class="kpi-label">@T["Estimated net cost"]</div>
+            <div class="kpi-label">@T["Estimated net cost"] @if (total.IsPartial) { <span>· @T["Partial data"]</span> }</div>
             <div class="kpi-value" data-testid="balance-total">@T.Number(total.NetPln ?? total.KnownNetPln)<small> PLN</small></div>
             <small>@(total.IsPartial ? T["Fixed fees accrued; energy includes covered hours only."] : T["The full monthly fee is booked at the start of the reporting period."])</small>
             <small data-testid="balance-coverage">@T["Hours valued"]: @total.ValuedHours / @total.ExpectedHours</small>
@@ -47,11 +49,83 @@
         <div class="banner" role="status"><span>@T["Add purchase rates to estimate your net cost."]</span>
             <UiButton Href="/settings#purchase">@T["Electricity purchase rates"]</UiButton></div>
     }
-    @if (data.Sales.DataError is not null) { <div class="banner">@T.Translate(data.Sales.DataError)</div> }
+    else if (!data.TariffVerified)
+    {
+        <p class="field-hint" data-testid="estimated-tariff">@T["Estimated tariff from settings for periods without a verified rate."]</p>
+    }
+    @if (data.Invoice is { } invoice)
+    {
+        <UiCard Title="@T["Supplier invoice"]" data-testid="supplier-invoice">
+            <HeaderContent><span class="caption">@invoice.From.ToString("d MMM yyyy", T.Culture) – @invoice.Through.ToString("d MMM yyyy", T.Culture)</span></HeaderContent>
+            <ChildContent>
+                <div class="kpi-grid">
+                    <div>
+                        <div class="kpi-label">@T["Purchased from grid"]</div>
+                        <strong class="metric">@T.Number(invoice.ImportKwh) kWh</strong>
+                        @if (invoice.ExportKwh.HasValue)
+                        { <div class="caption">@T["Exported to grid"] · @T.Number(invoice.ExportKwh) kWh</div> }
+                    </div>
+                    <div>
+                        <div class="kpi-label">@T["Total including VAT"]</div>
+                        <strong class="metric" data-testid="invoice-gross">@T.Number(invoice.GrossPln) PLN</strong>
+                        @if (invoice.VariablePln.HasValue)
+                        {
+                            <div class="caption">@T["Variable charges"] · @T.Number(invoice.VariablePln) PLN</div>
+                            <div class="caption">@T["Fixed fees"] · @T.Number(invoice.Tariff?.FixedFeesPln) PLN</div>
+                        }
+                    </div>
+                    <div>
+                        <div class="kpi-label">@T["Deposit used"]</div>
+                        <strong class="metric">@T.Number(invoice.DepositUsedPln) PLN</strong>
+                    </div>
+                    <div>
+                        <div class="kpi-label">@T["Amount due"]</div>
+                        <strong class="metric" data-testid="invoice-due">@T.Number(invoice.DuePln) PLN</strong>
+                        @if (invoice.PaidOn is { } paid)
+                        { <div class="caption">@T.Format("Paid on {0}", paid.ToString("d MMM yyyy", T.Culture))</div> }
+                    </div>
+                </div>
+                @if (invoice.EnergyPln.HasValue && invoice.DistributionPln.HasValue)
+                {
+                    <p>@T["Electricity supply"] @T.Number(invoice.EnergyPln) PLN + @T["Distribution charges"] @T.Number(invoice.DistributionPln) PLN</p>
+                }
+                @if (data.ImportDifferenceKwh is { } difference)
+                {
+                    <p data-testid="invoice-import-difference">@T["Invoice import minus measured purchases"] · <strong>@T.Number(difference) kWh</strong></p>
+                    @if (data.GrossDifferencePln is { } beforeDeposits)
+                    {
+                        <p data-testid="invoice-gross-difference">@T["Invoice minus estimate before deposits"] · <strong>@T.Number(beforeDeposits) PLN</strong></p>
+                    }
+                    @if (total.MeasuredHours < total.ExpectedHours)
+                    { <p class="caption">@T["Only completed hours with readings are compared with the invoice."]</p> }
+                }
+            </ChildContent>
+        </UiCard>
+    }
+    @if (data.Sales.DataError is { } error && error != ExportSalesService.MeasurementGaps)
+    { <div class="banner">@T.Translate(error)</div> }
     @if (data.Sales.PriceError is not null) { <div class="banner">@T.Translate(data.Sales.PriceError)</div> }
     @if (total.IsPartial)
     {
-        <div class="banner" role="status">@T["The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value."]</div>
+        <div class="banner" role="status" data-testid="balance-gaps">
+            <div>
+                @if (total.MeasuredHours < total.ExpectedHours)
+                {
+                    var seconds = data.Coverage.MissingSeconds;
+                    <strong>@T.Format("Hours with gaps · {0}", total.ExpectedHours - total.MeasuredHours)</strong>
+                    <span> · @T["Time without readings"] @($"{seconds / 3600}:{seconds % 3600 / 60:00}:{seconds % 60:00}")</span>
+                    @if (data.Coverage is { PartialImportKwh: { } incoming, PartialExportKwh: { } outgoing })
+                    {
+                        <div>@T.Format("Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.", T.Number(incoming), T.Number(outgoing))</div>
+                        @if (data.DifferenceAfterPartialImportKwh is { } residual)
+                        { <div>@T["Remaining difference including those segments"] · <strong>@T.Number(residual) kWh</strong></div> }
+                    }
+                }
+                @if (total.MeasuredHours > total.ValuedHours)
+                { <div>@T.Format("Missing export values for {0} h", total.MeasuredHours - total.ValuedHours)</div> }
+                <div>@T["The partial balance includes all accrued fixed fees and only energy hours with readings and a known export value."]</div>
+            </div>
+        </div>
     }
     <UiCard Title="@T["Energy balance"]">
         <BalancePlot Data="data" SelectedIndex="_selected" SelectedIndexChanged="SelectInterval" />

@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Не удалось обновить статус устройства.",
   "Device status is temporarily unavailable.": "Статус устройства временно недоступен.",
   "Load active": "Есть нагрузка",
-  "Device reported an error": "Устройство сообщило об ошибке"
+  "Device reported an error": "Устройство сообщило об ошибке",
+  "Supplier invoice": "Счёт поставщика",
+  "Electricity supply": "Электроэнергия",
+  "Distribution charges": "Плата за распределение",
+  "Variable charges": "Переменные платежи",
+  "Total including VAT": "Итого с НДС",
+  "Deposit used": "Списано с депозита",
+  "Amount due": "К оплате",
+  "Paid on {0}": "Оплачено {0}",
+  "Invoice import minus measured purchases": "Разница между счётом и покупкой за полные часы",
+  "Estimated tariff from settings for periods without a verified rate.": "Для периодов без подтверждённой ставки используем расчётный тариф из настроек.",
+  "Hours with gaps · {0}": "Часов с пропусками · {0}",
+  "Missing export values for {0} h": "Не рассчитана стоимость отдачи за {0} ч",
+  "Only completed hours with readings are compared with the invoice.": "Со счётом сравниваем только завершённые часы, за которые есть показания.",
+  "Time without readings": "Без показаний",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "На сохранившихся отрезках неполных часов измерено {0} кВт·ч из сети и {1} кВт·ч отдачи. Эти отрезки не входят в баланс.",
+  "Remaining difference including those segments": "Остаток расхождения с учётом этих отрезков",
+  "Invoice minus estimate before deposits": "Сумма по счёту минус оценка до учёта депозита"
 }

@@ -16,6 +16,7 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
     IOptionsMonitor<GridPurchaseOptions>? reporting = null) : IExportSalesService
 {
     private const int PriceWindowDays = 7;
+    internal const string MeasurementGaps = "There are gaps in the measurements. Totals include only complete hours with data.";
     private const int MaximumPriceWindowsPerRequest = 4;
     private readonly SemaphoreSlim _historyGate = new(1, 1);
     private readonly SemaphoreSlim _priceGate = new(1, 1);
@@ -128,7 +129,7 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
         var hours = Calculate(range.DataStart, range.DataEnd, samples, storedPrices, config.PayNegativePrices);
         var current = Current(samples, storedPrices);
         if (hours.Any(hour => !hour.ExportKwh.HasValue) && dataError is null)
-            dataError = "There are gaps in the measurements. Totals include only complete hours with data.";
+            dataError = MeasurementGaps;
         if (hours.Any(hour => SaleEligible(hour) && !hour.MarketAveragePricePlnPerKwh.HasValue) && priceError is null)
             priceError = "Some completed hours are missing prices in SmartSolar. Positive export in those hours cannot be valued.";
         return Result(hours, dataError, priceError, current);
@@ -198,8 +199,9 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
         bool includesCurrent, bool skipBackfill, Func<bool> Changed, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(device)) return ([], "Select an inverter in Settings.");
-        var from = dataStart.AddMinutes(-10);
-        var through = includesCurrent ? now : dataEnd.AddMinutes(10) < now ? dataEnd.AddMinutes(10) : now;
+        var margin = ExportSalesCalculator.MaximumSampleGap;
+        var from = dataStart - margin;
+        var through = includesCurrent || dataEnd + margin >= now ? now : dataEnd + margin;
         // SQL uses an exclusive end; admit an observation exactly at the captured time, never a future one.
         var readThrough = through == now ? through.AddTicks(1) : through;
         async Task<IReadOnlyList<ExportGridSample>> ReadSamples() =>
@@ -225,20 +227,33 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
                 logger.LogWarning("Sales readings unavailable ({ErrorType})", ex.GetType().Name);
                 return ([], "Inverter history is unavailable. Refresh the page to try again.");
             }
-            var missing = Calculate(dataStart, dataEnd, samples, [], false)
-                .Where(hour => !hour.ExportKwh.HasValue).Select(hour => hour.Start).ToList();
             var throughCurrent = samples.Where(sample => sample.Timestamp > currentStart)
                 .Select(sample => (DateTimeOffset?)sample.Timestamp).Max();
             var refreshCurrent = includesCurrent && (throughCurrent is not { } latest || latest < now.AddMinutes(-10)
                 || !ExportSalesCalculator.CalculateProgress(currentStart, latest,
                     samples.Where(sample => sample.Timestamp >= currentStart.AddMinutes(-10)).ToArray(), [], false).ExportKwh.HasValue);
-            if (refreshCurrent)
-                missing.Add(currentStart);
+            // Only fill actual breaks in time coverage. An overlapping archive can have a
+            // different cadence or corrected watts. Neither may reprice a covered interval.
+            var neededEnd = refreshCurrent ? now : dataEnd;
+            var gaps = new List<(DateTimeOffset Left, DateTimeOffset Right)>();
+            var known = samples.Select(sample => sample.Timestamp).ToHashSet();
+            DateTimeOffset? previous = null;
+            foreach (var at in known.Order())
+            {
+                if (previous is null)
+                {
+                    if (at > dataStart) gaps.Add((from, at));
+                }
+                else if (at - previous.Value > margin && at > dataStart && previous < neededEnd)
+                    gaps.Add((previous.Value, at));
+                previous = at;
+            }
+            if (previous is null || previous < neededEnd) gaps.Add((previous ?? from, through));
             var windows = new List<(DateTimeOffset Start, DateTimeOffset End)>();
             for (var cursor = from; cursor < through; cursor = cursor.AddHours(6))
             {
                 var end = cursor.AddHours(6) < through ? cursor.AddHours(6) : through;
-                if (missing.Any(hour => hour < end && hour.AddHours(1) > cursor))
+                if (gaps.Any(gap => gap.Left < end && gap.Right > cursor))
                     windows.Add((cursor, end));
             }
             // Keep live data fresh, then advance unseen history before retrying older incomplete batches.
@@ -247,36 +262,57 @@ public sealed class ExportSalesService(IExportReadingStore readings, IExportGrid
                 .ThenBy(window => _historyAttempts.GetValueOrDefault((device, window.Start), DateTimeOffset.MinValue))
                 .ThenBy(window => window.Start);
             string? dataError = null;
-            var imported = false;
+            var imported = 0;
+            var returned = 0;
+            var failed = 0;
             var requests = 0;
             foreach (var window in pending)
             {
                 ct.ThrowIfCancellationRequested();
                 var key = (device, window.Start);
                 if (_historyAttempts.TryGetValue(key, out var retryAt) && retryAt > now) continue;
-                if (++requests > 14)
+                if (requests >= 14)
                 {
-                    dataError = "History is loading in batches. Refresh the page to load the next part.";
+                    if (dataError is null && (imported > 0 || samples.Count == 0 && !_historyAttempts.ContainsKey(key)))
+                        dataError = "History is loading in batches. Refresh the page to load the next part.";
                     break;
                 }
+                requests++;
                 try
                 {
                     var fetched = await history.ReadAsync(device, window.Start, window.End, ct);
                     ct.ThrowIfCancellationRequested();
                     if (Changed()) return ([], SettingsChanged);
-                    await readings.UpsertHistoryAsync(device, fetched, clock.GetUtcNow(), ct);
-                    imported = true;
-                    _historyAttempts[key] = now.AddMinutes(5);
+                    returned += fetched.Count;
+                    var additions = fetched.Where(sample => sample.Timestamp >= window.Start && sample.Timestamp < window.End
+                        && !known.Contains(sample.Timestamp)
+                        && gaps.Any(gap => sample.Timestamp >= gap.Left && sample.Timestamp < gap.Right)).ToArray();
+                    if (additions.Length > 0)
+                    {
+                        if (additions.GroupBy(s => s.Timestamp).Any(g => g.Distinct().Skip(1).Any()))
+                            throw new InvalidDataException("Conflicting history at the same timestamp.");
+                        var unique = additions.DistinctBy(s => s.Timestamp).ToArray();
+                        await readings.InsertMissingHistoryAsync(device, unique, clock.GetUtcNow(), ct);
+                        imported += unique.Length;
+                    }
+                    // Closed, unchanged windows still get retried, without hammering the
+                    // provider or endlessly prompting for a reload that adds no evidence.
+                    _historyAttempts[key] = additions.Length == 0 && window.End <= now.AddDays(-2)
+                        ? now.AddHours(6) : now.AddMinutes(5);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
+                    failed++;
                     logger.LogWarning("Inverter sales backfill unavailable ({ErrorType})", ex.GetType().Name);
                     _historyAttempts[key] = now.AddMinutes(2);
                     dataError = "Some Inverter history is unavailable. Totals include only complete hours with data.";
                     if (ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }) break;
                 }
             }
-            if (imported)
+            if (requests > 0 && dataEnd - dataStart >= TimeSpan.FromDays(1))
+                logger.LogInformation("Grid archive from {StartUtc:u}, gaps {Gaps}, windows {Windows}, queried {Requests}, failed {Failed}, returned {Samples}, new timestamps {New}",
+                    dataStart, gaps.Count, windows.Count, requests, failed, returned, imported);
+            if (imported > 0)
             {
                 try { samples = await ReadSamples(); }
                 catch (Exception ex) when (ex is not OperationCanceledException)

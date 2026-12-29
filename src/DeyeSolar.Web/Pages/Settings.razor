@@ -31,6 +31,7 @@ else{<CascadingValue @key="_draftRevision" Value="@_form" IsFixed="true"><form @
 <p class="caption">@T["Your supplier settles using the OSD billing meter. SmartSolar values are estimates."]</p></div></UiCard>
 <UiCard Title="@T["Electricity purchase rates"]" id="purchase">
     <div class="form-stack">
+        <p class="field-hint">@T["Estimated tariff from settings for periods without a verified rate."]</p>
         <div class="form-grid">
             <UiOptionalMoney Id="purchase-monthly-fee" Label="@T["Monthly fixed fees, gross"]" Unit="PLN"
                 Maximum="GridPurchaseOptions.MaximumMonthlyFee" Value="Purchase.MonthlyFeePln"

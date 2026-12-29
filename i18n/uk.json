@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Не вдалося оновити стан пристрою.",
   "Device status is temporarily unavailable.": "Стан пристрою тимчасово недоступний.",
   "Load active": "Є навантаження",
-  "Device reported an error": "Пристрій повідомив про помилку"
+  "Device reported an error": "Пристрій повідомив про помилку",
+  "Supplier invoice": "Рахунок постачальника",
+  "Electricity supply": "Електроенергія",
+  "Distribution charges": "Плата за розподіл",
+  "Variable charges": "Змінні платежі",
+  "Total including VAT": "Разом із ПДВ",
+  "Deposit used": "Списано з депозиту",
+  "Amount due": "До сплати",
+  "Paid on {0}": "Сплачено {0}",
+  "Invoice import minus measured purchases": "Обсяг купівлі за рахунком мінус обсяг за вимірами",
+  "Estimated tariff from settings for periods without a verified rate.": "Для періодів без підтвердженої ставки використовуємо розрахунковий тариф із налаштувань.",
+  "Hours with gaps · {0}": "Годин із прогалинами · {0}",
+  "Missing export values for {0} h": "Не розраховано вартість відпуску в мережу за {0} год",
+  "Only completed hours with readings are compared with the invoice.": "З рахунком порівнюємо лише завершені години, за які є показання.",
+  "Time without readings": "Без показань",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "У збережених відрізках неповних годин виміряно {0} кВт·год із мережі та {1} кВт·год віддачі. Вони не входять до балансу.",
+  "Remaining difference including those segments": "Залишок розбіжності з урахуванням цих відрізків",
+  "Invoice minus estimate before deposits": "Сума за рахунком мінус оцінка до врахування депозиту"
 }

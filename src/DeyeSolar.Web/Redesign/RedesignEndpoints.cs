@@ -137,7 +137,8 @@ public static class RedesignEndpoints
             {
                 Sales = new { data.Sales.Start, data.Sales.End, data.Sales.Today, data.Sales.TimeZoneId, data.Sales.ContractStartDate,
                     data.Sales.DataError, data.Sales.PriceError, data.Sales.UpdatedAt },
-                data.Tariff, data.Buckets, data.Total, data.Configured, data.FixedFeesDisplayPln
+                data.Tariff, data.TariffVerified, data.Buckets, data.Total, data.Configured, data.FixedFeesDisplayPln,
+                data.Invoice, data.ImportDifferenceKwh, data.GrossDifferencePln, data.Coverage, data.DifferenceAfterPartialImportKwh
             });
         }).WithMetadata(new InstallationPermissionMetadata(InstallationPermission.Read));
 

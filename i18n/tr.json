@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Cihaz durumu yenilenemedi.",
   "Device status is temporarily unavailable.": "Cihaz durumu geçici olarak kullanılamıyor.",
   "Load active": "Yük etkin",
-  "Device reported an error": "Cihaz bir hata bildirdi"
+  "Device reported an error": "Cihaz bir hata bildirdi",
+  "Supplier invoice": "Tedarikçi faturası",
+  "Electricity supply": "Elektrik tedariki",
+  "Distribution charges": "Dağıtım bedelleri",
+  "Variable charges": "Değişken ücretler",
+  "Total including VAT": "KDV dâhil toplam",
+  "Deposit used": "Kullanılan alacak",
+  "Amount due": "Ödenecek tutar",
+  "Paid on {0}": "{0} tarihinde ödendi",
+  "Invoice import minus measured purchases": "Faturadaki şebeke çekişi eksi ölçülen alım",
+  "Estimated tariff from settings for periods without a verified rate.": "Birim fiyatı doğrulanmamış dönemler için ayarlardaki tahmini tarife kullanılır.",
+  "Hours with gaps · {0}": "Eksik ölçümlü saat sayısı · {0}",
+  "Missing export values for {0} h": "Şebekeye verilen enerjinin {0} saatlik bedeli hesaplanamadı",
+  "Only completed hours with readings are compared with the invoice.": "Faturayla karşılaştırmada yalnızca ölçümü olan tamamlanmış saatler dikkate alınır.",
+  "Time without readings": "Ölçümsüz süre",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "Eksik saatlerin hesap dışı kalan bölümlerinde şebekeden {0} kWh alındı ve şebekeye {1} kWh verildi.",
+  "Remaining difference including those segments": "Bu bölümler dahil edildiğinde kalan fark",
+  "Invoice minus estimate before deposits": "Depozito uygulanmadan önce fatura tutarı eksi tahmin"
 }

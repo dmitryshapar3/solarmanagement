@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Impossibile aggiornare lo stato del dispositivo.",
   "Device status is temporarily unavailable.": "Lo stato del dispositivo è temporaneamente non disponibile.",
   "Load active": "Carico attivo",
-  "Device reported an error": "Il dispositivo ha segnalato un errore"
+  "Device reported an error": "Il dispositivo ha segnalato un errore",
+  "Supplier invoice": "Fattura del fornitore",
+  "Electricity supply": "Fornitura di energia elettrica",
+  "Distribution charges": "Oneri di distribuzione",
+  "Variable charges": "Oneri variabili",
+  "Total including VAT": "Totale IVA inclusa",
+  "Deposit used": "Credito utilizzato",
+  "Amount due": "Importo da pagare",
+  "Paid on {0}": "Pagamento del {0}",
+  "Invoice import minus measured purchases": "Prelievo in fattura meno gli acquisti misurati",
+  "Estimated tariff from settings for periods without a verified rate.": "Per i periodi senza una tariffa confermata si usa la tariffa stimata nelle impostazioni.",
+  "Hours with gaps · {0}": "Ore con dati mancanti · {0}",
+  "Missing export values for {0} h": "Manca il valore dell’energia immessa in rete per {0} h",
+  "Only completed hours with readings are compared with the invoice.": "Il confronto con la fattura considera solo le ore concluse per cui sono disponibili le letture.",
+  "Time without readings": "Tempo senza letture",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "I segmenti esclusi delle ore incomplete registrano {0} kWh prelevati e {1} kWh immessi.",
+  "Remaining difference including those segments": "Differenza residua includendo questi segmenti",
+  "Invoice minus estimate before deposits": "Fattura meno stima prima di applicare il credito"
 }

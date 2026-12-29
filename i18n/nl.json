@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "De apparaatstatus kon niet worden vernieuwd.",
   "Device status is temporarily unavailable.": "De apparaatstatus is tijdelijk niet beschikbaar.",
   "Load active": "Belasting actief",
-  "Device reported an error": "Het apparaat heeft een fout gemeld"
+  "Device reported an error": "Het apparaat heeft een fout gemeld",
+  "Supplier invoice": "Factuur van de leverancier",
+  "Electricity supply": "Levering van elektriciteit",
+  "Distribution charges": "Distributiekosten",
+  "Variable charges": "Variabele kosten",
+  "Total including VAT": "Totaal inclusief btw",
+  "Deposit used": "Verrekend tegoed",
+  "Amount due": "Te betalen",
+  "Paid on {0}": "Betaald op {0}",
+  "Invoice import minus measured purchases": "Afname volgens de factuur min de gemeten inkoop",
+  "Estimated tariff from settings for periods without a verified rate.": "Voor perioden zonder bevestigd tarief geldt het geschatte tarief uit de instellingen.",
+  "Hours with gaps · {0}": "Uren met ontbrekende metingen · {0}",
+  "Missing export values for {0} h": "Voor {0} uur ontbreekt de waarde van de teruggeleverde stroom",
+  "Only completed hours with readings are compared with the invoice.": "Alleen verstreken uren met meetgegevens worden vergeleken met de factuur.",
+  "Time without readings": "Tijd zonder metingen",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "De uitgesloten delen van onvolledige uren bevatten {0} kWh afname en {1} kWh teruglevering.",
+  "Remaining difference including those segments": "Resterend verschil inclusief die delen",
+  "Invoice minus estimate before deposits": "Factuur min schatting vóór verrekening van het tegoed"
 }

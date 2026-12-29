@@ -59,7 +59,7 @@ public class BillingRuntimeTests
     [SqlServerFact]
     public async Task ExpiryAfterAcceptedInverterReadPreventsAutomatedSocketMutationAndKeepsNeighbourUnchanged()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = await Fixture.CreateAsync(exactTrialBoundary: true);
         await fixture.SetTrialStartAsync(ExpiredOwner, fixture.Clock.Now.AddMonths(-1).AddSeconds(1));
         using var factory = fixture.RuntimeFactory();
         await using var runtime = await factory.CreateAsync(ExpiredSite);
@@ -149,7 +149,7 @@ public class BillingRuntimeTests
                 Commands = await db.IntegrationCommands.AsNoTracking().OrderBy(c => c.Id).ToArrayAsync()
             });
         }
-        public static async Task<Fixture> CreateAsync(bool appleEnabled = false)
+        public static async Task<Fixture> CreateAsync(bool appleEnabled = false, bool exactTrialBoundary = false)
         {
             var database = await SqlServerTestDatabase.CreateAsync("SolarBillingRuntime");
             var options = database.Options;
@@ -170,8 +170,9 @@ public class BillingRuntimeTests
                     await db.SaveChangesAsync();
                 }
                 clock.Now = DateTimeOffset.UtcNow;
-                // Keep precise boundary fixtures representable by a calendar-month trial on every CI run date.
-                if (clock.Now.Day > 28) clock.Now = clock.Now.AddDays(32 - clock.Now.Day);
+                // Only the one-second expiry fixture needs an invertible calendar month.
+                // Dispatch tests require a real-time observation, including on days 29–31.
+                if (exactTrialBoundary && clock.Now.Day > 28) clock.Now = clock.Now.AddDays(32 - clock.Now.Day);
                 foreach (var id in new[] { ExpiredSite, ActiveSite })
                 {
                     await using var db = fixture.Db(id);

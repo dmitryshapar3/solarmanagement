@@ -102,6 +102,7 @@ public sealed class TenantRuntimeFactory(DbContextOptions<DeyeSolarDbContext> da
         services.AddSingleton<IExportPriceSource, ConfiguredExportPriceSource>();
         services.AddSingleton<ExportSalesService>();
         services.AddSingleton<IExportSalesService>(provider => provider.GetRequiredService<ExportSalesService>());
+        services.AddSingleton<IGridInvoiceSource, GridInvoiceStore>();
         services.AddSingleton<EnergyBalanceService>();
         services.AddSingleton<ExportSalesRecovery>();
         services.AddSingleton<PvHistoryRecovery>();

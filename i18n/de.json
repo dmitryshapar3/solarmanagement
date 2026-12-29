@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Gerätestatus konnte nicht aktualisiert werden.",
   "Device status is temporarily unavailable.": "Gerätestatus vorübergehend nicht verfügbar.",
   "Load active": "Last aktiv",
-  "Device reported an error": "Gerät hat einen Fehler gemeldet"
+  "Device reported an error": "Gerät hat einen Fehler gemeldet",
+  "Supplier invoice": "Rechnung des Stromanbieters",
+  "Electricity supply": "Stromlieferung",
+  "Distribution charges": "Netzentgelte",
+  "Variable charges": "Variable Kosten",
+  "Total including VAT": "Gesamtbetrag inkl. MwSt.",
+  "Deposit used": "Verrechnetes Guthaben",
+  "Amount due": "Zu zahlen",
+  "Paid on {0}": "Bezahlt am {0}",
+  "Invoice import minus measured purchases": "Netzbezug laut Rechnung abzüglich gemessener Stromkäufe",
+  "Estimated tariff from settings for periods without a verified rate.": "Für Zeiträume ohne bestätigten Preis gilt der geschätzte Tarif aus den Einstellungen.",
+  "Hours with gaps · {0}": "Stunden mit Lücken · {0}",
+  "Missing export values for {0} h": "Für {0} Std. fehlt die Bewertung der Einspeisung",
+  "Only completed hours with readings are compared with the invoice.": "Mit der Rechnung werden nur abgeschlossene Stunden mit Messwerten verglichen.",
+  "Time without readings": "Zeit ohne Messwerte",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "In den ausgeschlossenen Abschnitten unvollständiger Stunden wurden {0} kWh Bezug und {1} kWh Einspeisung gemessen.",
+  "Remaining difference including those segments": "Verbleibende Differenz mit diesen Abschnitten",
+  "Invoice minus estimate before deposits": "Rechnungsbetrag abzüglich Schätzung vor Anrechnung des Guthabens"
 }

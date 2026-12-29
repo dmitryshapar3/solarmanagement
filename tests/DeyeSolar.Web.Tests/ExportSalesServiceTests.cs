@@ -384,6 +384,64 @@ public class ExportSalesServiceTests
     }
 
     [Fact]
+    public async Task RepeatedBackfillOnlyInsertsActualMissingReadingsAcrossWindowAndMonthBoundaries()
+    {
+        var fixture = new Fixture();
+        fixture.Options.CurrentValue.PriceSource = "manual";
+        fixture.Clock.Now = new(2026, 12, 29, 13, 0, 0, TimeSpan.Zero);
+        var november = new ExportSalesRequest(ExportSalesPeriod.Month, new(2026, 11, 1));
+        var start = new DateTimeOffset(2026, 10, 31, 23, 0, 0, TimeSpan.Zero);
+        var end = start.AddDays(30);
+        var stored = Enumerable.Range(1, 720 * 12 - 1)
+            .Where(i => i is not (70 or 71 or 72))
+            .Select(i => new ExportGridSample(start.AddMinutes(5 * i), 1000)).ToList();
+        fixture.Readings.Rows["selected"] = stored;
+        // The archive overlaps an already complete hour, a live reading and itself.
+        // Its only new evidence is on both month edges and across the 05:50 batch split.
+        fixture.History.Rows = [new(start.AddMinutes(-5), 1000), new(start.AddMinutes(5), 9000),
+            new(start.AddMinutes(62), 9000), new(start.AddMinutes(355), 1000),
+            new(start.AddMinutes(355), 1000), new(end.AddMinutes(5), 1000)];
+
+        var recovered = await fixture.Service.ReadBalanceSourceAsync(november, default);
+        fixture.Clock.Now = fixture.Clock.Now.AddMinutes(6);
+        var repeated = await fixture.Service.ReadBalanceSourceAsync(november, default);
+
+        Assert.Equal((720, 720, 720), (recovered.ExpectedHours, recovered.ObservedHours, recovered.ValuedHours));
+        Assert.Null(recovered.DataError);
+        Assert.All(recovered.Hours!, hour => Assert.Equal(1m, hour.ImportKwh));
+        Assert.Equal(recovered.Hours, repeated.Hours);
+        var inserted = fixture.Readings.Writes.SelectMany(write => write.Samples).Select(s => s.Timestamp).Order().ToArray();
+        Assert.Equal([start.AddMinutes(-5), start.AddMinutes(355), end.AddMinutes(5)], inserted);
+        Assert.Equal(stored.Count + 3, fixture.Readings.Rows["selected"].Count);
+    }
+
+    [Fact]
+    public async Task UnchangedNovemberArchiveKeepsGapsUnknownWithoutRewritingOrPromisingMoreHistory()
+    {
+        var fixture = new Fixture();
+        fixture.Options.CurrentValue.PriceSource = "manual";
+        fixture.Clock.Now = new(2026, 12, 29, 13, 0, 0, TimeSpan.Zero);
+        var november = new ExportSalesRequest(ExportSalesPeriod.Month, new(2026, 11, 1));
+        var start = new DateTimeOffset(2026, 10, 31, 23, 0, 0, TimeSpan.Zero);
+        var samples = Enumerable.Range(0, 720 * 12 + 1)
+            .Where(i => i / 144 >= 54 || i % 144 is not (5 or 6))
+            .Select(i => new ExportGridSample(start.AddMinutes(i * 5), 1000)).ToList();
+        fixture.Readings.Rows["selected"] = samples;
+        fixture.History.Rows = samples;
+
+        for (var pass = 0; pass < 5; pass++)
+        {
+            var source = await fixture.Service.ReadBalanceSourceAsync(november, default);
+            Assert.Equal((720, 666, 666), (source.ExpectedHours, source.ObservedHours, source.ValuedHours));
+            Assert.Equal(54, source.Hours!.Count(hour => hour.ImportKwh is null && hour.EnergyValuePln is null));
+            Assert.Equal("There are gaps in the measurements. Totals include only complete hours with data.", source.DataError);
+            fixture.Clock.Now = fixture.Clock.Now.AddMinutes(5);
+        }
+        Assert.Equal(54, fixture.History.Calls.Count);
+        Assert.Empty(fixture.Readings.Writes);
+    }
+
+    [Fact]
     public async Task LargeBackfillIsCappedAndThrottledWindowsDoNotBlockTheNextPart()
     {
         var fixture = new Fixture();
@@ -1087,7 +1145,9 @@ public class ExportSalesServiceTests
         var balance = EnergyBalanceCalculator.Calculate(source, new() { MonthlyFeePln = 30m, PricePlnPerKwh = 1m });
         Assert.Equal(40.8m, balance.Total.PurchasedKwh);
         Assert.Equal(0m, balance.Total.ExportCreditPln);
-        Assert.Equal(41.8m, balance.Total.NetPln!.Value, 12);
+        Assert.Equal(0m, balance.Total.FixedFeesPln);
+        Assert.Equal(30m, balance.FixedFeesDisplayPln);
+        Assert.Equal(40.8m, balance.Total.NetPln!.Value, 12);
         Assert.Empty((await fixture.Service.ReadDetailsAsync(request, default)).Hours!);
     }
 
@@ -1152,7 +1212,7 @@ public class ExportSalesServiceTests
             return Task.FromResult<IReadOnlyList<ExportGridSample>>(Rows.TryGetValue(deviceSn, out var rows)
                 ? rows.Where(sample => sample.Timestamp >= start && sample.Timestamp < end).OrderBy(sample => sample.Timestamp).ToArray() : []);
         }
-        public Task UpsertHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples, DateTimeOffset polledAt, CancellationToken ct)
+        public Task InsertMissingHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples, DateTimeOffset polledAt, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             if (FailWrite) throw new IOException("Fixture history storage unavailable.");

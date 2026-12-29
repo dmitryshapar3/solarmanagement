@@ -5,6 +5,12 @@ public sealed record ExportSaleHour(DateTimeOffset Start, decimal? ExportKwh, de
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public decimal? MarketAveragePricePlnPerKwh { get; init; }
+
+    // Display-only evidence from covered segments. Never a replacement for a complete billing hour.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? PartialImportKwh { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? PartialExportKwh { get; init; }
 }
 
 public sealed record ExportSaleProgress(DateTimeOffset Start, DateTimeOffset? ObservedThrough,

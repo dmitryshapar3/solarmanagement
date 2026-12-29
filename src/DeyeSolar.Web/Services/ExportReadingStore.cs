@@ -9,7 +9,7 @@ public interface IExportReadingStore
 {
     Task<IReadOnlyList<ExportGridSample>> ReadAsync(string deviceSn, DateTimeOffset start,
         DateTimeOffset end, CancellationToken ct);
-    Task UpsertHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples,
+    Task InsertMissingHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples,
         DateTimeOffset polledAt, CancellationToken ct);
 }
 
@@ -30,8 +30,14 @@ public sealed class ExportReadingStore(IDbContextFactory<DeyeSolarDbContext> fac
             new DateTimeOffset(DateTime.SpecifyKind(row.ObservedAt, DateTimeKind.Utc)), row.GridPowerWatts)).ToArray();
     }
 
-    public async Task UpsertHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples,
-        DateTimeOffset polledAt, CancellationToken ct)
+    public Task InsertMissingHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples,
+        DateTimeOffset polledAt, CancellationToken ct) => SaveHistoryAsync(deviceSn, samples, polledAt, false, ct);
+
+    public Task UpsertHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples,
+        DateTimeOffset polledAt, CancellationToken ct) => SaveHistoryAsync(deviceSn, samples, polledAt, true, ct);
+
+    private async Task SaveHistoryAsync(string deviceSn, IReadOnlyList<ExportGridSample> samples,
+        DateTimeOffset polledAt, bool allowCorrection, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         ValidateDevice(deviceSn);
@@ -55,7 +61,7 @@ public sealed class ExportReadingStore(IDbContextFactory<DeyeSolarDbContext> fac
         }
         // Stable lock order also applies when overlapping backfill batches run concurrently.
         foreach (var sample in samples.DistinctBy(sample => sample.Timestamp).OrderBy(sample => sample.Timestamp))
-            await UpsertAsync(db, deviceSn, sample.Timestamp.UtcDateTime, sample.GridPowerWatts, polledAt.UtcDateTime, ct);
+            await UpsertAsync(db, deviceSn, sample.Timestamp.UtcDateTime, sample.GridPowerWatts, polledAt.UtcDateTime, ct, allowCorrection);
         await transaction.CommitAsync(ct);
     }
 
@@ -109,14 +115,17 @@ public sealed class ExportReadingStore(IDbContextFactory<DeyeSolarDbContext> fac
     }
 
     private static Task<int> UpsertAsync(DeyeSolarDbContext db, string deviceSn, DateTime observedAt,
-        int watts, DateTime polledAt, CancellationToken ct)
+        int watts, DateTime polledAt, CancellationToken ct, bool allowCorrection = true)
     {
         var installationId = db.InstallationId ?? throw new InvalidOperationException("Private writes require an installation.");
         return db.Database.ExecuteSqlInterpolatedAsync($"""
         IF EXISTS (SELECT 1 FROM [ExportReadings] WITH (UPDLOCK, HOLDLOCK)
                    WHERE [InstallationId] = {installationId} AND [DeviceSn] = {deviceSn} AND [ObservedAt] = {observedAt})
-            UPDATE [ExportReadings] SET [GridPowerWatts] = {watts}, [PolledAt] = {polledAt}
-            WHERE [InstallationId] = {installationId} AND [DeviceSn] = {deviceSn} AND [ObservedAt] = {observedAt} AND [PolledAt] <= {polledAt};
+        BEGIN
+            IF {allowCorrection} = 1
+                UPDATE [ExportReadings] SET [GridPowerWatts] = {watts}, [PolledAt] = {polledAt}
+                WHERE [InstallationId] = {installationId} AND [DeviceSn] = {deviceSn} AND [ObservedAt] = {observedAt} AND [PolledAt] <= {polledAt};
+        END
         ELSE
             INSERT INTO [ExportReadings] ([InstallationId], [DeviceSn], [ObservedAt], [GridPowerWatts], [PolledAt])
             VALUES ({installationId}, {deviceSn}, {observedAt}, {watts}, {polledAt});

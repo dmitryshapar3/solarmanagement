@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "기기 상태를 새로고침할 수 없습니다.",
   "Device status is temporarily unavailable.": "기기 상태를 일시적으로 확인할 수 없습니다.",
   "Load active": "부하 작동 중",
-  "Device reported an error": "기기가 오류를 보고했습니다"
+  "Device reported an error": "기기가 오류를 보고했습니다",
+  "Supplier invoice": "전력 공급사 청구서",
+  "Electricity supply": "전력 공급 요금",
+  "Distribution charges": "배전 요금",
+  "Variable charges": "변동 요금",
+  "Total including VAT": "부가세 포함 합계",
+  "Deposit used": "예치금 사용액",
+  "Amount due": "납부할 금액",
+  "Paid on {0}": "{0} 납부 완료",
+  "Invoice import minus measured purchases": "청구서의 구입 전력량에서 실측 구입 전력량을 뺀 값",
+  "Estimated tariff from settings for periods without a verified rate.": "단가가 확인되지 않은 기간에는 설정에 있는 예상 요금을 적용합니다.",
+  "Hours with gaps · {0}": "누락이 있는 시간 수 · {0}",
+  "Missing export values for {0} h": "{0}시간의 전력 판매 금액이 산정되지 않았습니다",
+  "Only completed hours with readings are compared with the invoice.": "종료된 시간대 중 검침값이 있는 시간대만 청구서와 비교합니다.",
+  "Time without readings": "측정값이 없는 시간",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "불완전한 시간대에서 제외된 구간의 수전량은 {0} kWh, 송전량은 {1} kWh입니다.",
+  "Remaining difference including those segments": "이 구간을 포함한 후 남은 차이",
+  "Invoice minus estimate before deposits": "예치금 적용 전 청구액과 추정액의 차이"
 }

@@ -27,6 +27,7 @@
     <div class="toolbar"><span>@T["Purchase cost"]</span><strong>@T.Number(_balance?.Total.PurchasePln) PLN</strong></div>
     <div class="toolbar"><span>@T["Monthly fixed fees, gross"]</span><strong>@T.Number(_balance?.FixedFeesDisplayPln) PLN</strong></div>
     @if (_balance is { Configured: false }) { <a href="/settings#purchase">@T["Add purchase rates to estimate your net cost."]</a> }
+    @if (_balance is { Configured: true, TariffVerified: false }) { <p class="caption">@T["Estimated tariff from settings for periods without a verified rate."]</p> }
     <p class="caption">@(_balance?.Total.IsPartial == true ? T["Fixed fees accrued; energy includes covered hours only."] : T["Completed hours only"])</p>
     <a class="text-link" href="/energy/balance">@T["Energy balance"] →</a>
 </UiCard></div></div>

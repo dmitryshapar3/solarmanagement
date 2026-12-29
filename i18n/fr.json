@@ -2728,5 +2728,22 @@
   "Device status could not be refreshed.": "Impossible d’actualiser l’état de l’appareil.",
   "Device status is temporarily unavailable.": "L’état de l’appareil est temporairement indisponible.",
   "Load active": "Charge active",
-  "Device reported an error": "L’appareil a signalé une erreur"
+  "Device reported an error": "L’appareil a signalé une erreur",
+  "Supplier invoice": "Facture du fournisseur",
+  "Electricity supply": "Fourniture d’électricité",
+  "Distribution charges": "Frais de distribution",
+  "Variable charges": "Frais variables",
+  "Total including VAT": "Total TTC",
+  "Deposit used": "Crédit utilisé",
+  "Amount due": "Montant à payer",
+  "Paid on {0}": "Payé le {0}",
+  "Invoice import minus measured purchases": "Énergie prélevée selon la facture moins les achats mesurés",
+  "Estimated tariff from settings for periods without a verified rate.": "Pour les périodes sans tarif confirmé, le calcul utilise le tarif estimé des paramètres.",
+  "Hours with gaps · {0}": "Heures avec des lacunes · {0}",
+  "Missing export values for {0} h": "Valeur de l’énergie injectée inconnue pour {0} h",
+  "Only completed hours with readings are compared with the invoice.": "Seules les heures écoulées avec des relevés sont prises en compte pour la comparaison avec la facture.",
+  "Time without readings": "Durée sans relevés",
+  "Excluded segments in incomplete hours contain {0} kWh of import and {1} kWh of export.": "Les segments exclus des heures incomplètes comptent {0} kWh soutirés et {1} kWh injectés.",
+  "Remaining difference including those segments": "Écart restant en incluant ces segments",
+  "Invoice minus estimate before deposits": "Facture moins estimation avant déduction du crédit"
 }

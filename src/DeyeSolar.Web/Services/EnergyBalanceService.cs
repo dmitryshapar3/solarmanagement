@@ -16,29 +16,50 @@ public sealed record EnergyBalanceResult(ExportSalesResult Sales, GridPurchaseOp
     IReadOnlyList<EnergyBalanceBucket> Buckets, EnergyBalanceBucket Total)
 {
     public decimal? FixedFeesDisplayPln { get; init; }
-    public bool Configured => Tariff.MonthlyFeePln.HasValue && Tariff.PricePlnPerKwh.HasValue;
+    public GridInvoice? Invoice { get; init; }
+    public decimal? ImportDifferenceKwh => Invoice?.ImportKwh - Total.PurchasedKwh;
+    // Both sides include tax and fixed charges. Neither includes a deposit transaction.
+    public decimal? GrossDifferencePln => Invoice?.GrossPln - Total.PurchasePln - Total.FixedFeesPln;
+    // When the observed fragments have exports too, a gross subtraction would mix two different measures.
+    public decimal? DifferenceAfterPartialImportKwh => Coverage.PartialExportKwh == 0
+        ? ImportDifferenceKwh - Coverage.PartialImportKwh : null;
+    public bool TariffVerified { get; init; }
+    public GridCoverage Coverage { get; init; } = new(0, null, null);
+    public bool Configured => TariffVerified || Tariff.MonthlyFeePln.HasValue && Tariff.PricePlnPerKwh.HasValue;
 }
 
-public sealed class EnergyBalanceService(IExportSalesService sales, IOptionsMonitor<GridPurchaseOptions> options)
+public sealed class EnergyBalanceService(IExportSalesService sales, IOptionsMonitor<GridPurchaseOptions> options,
+    IGridInvoiceSource? invoices = null, IOptionsMonitor<SolarSalesOptions>? salesOptions = null)
 {
     public async Task<EnergyBalanceResult> ReadAsync(ExportSalesRequest request, CancellationToken ct)
     {
-        var source = await sales.ReadBalanceSourceAsync(request, ct);
         var tariff = options.CurrentValue with { };
-        return EnergyBalanceCalculator.Calculate(source, tariff.IsValid() ? tariff : new());
+        var periods = invoices is null ? [] : await invoices.ReadAsync(ct);
+        var selection = request;
+        // A billing month is labelled by its start month. Explicit custom windows remain literal.
+        if (request.Period == ExportSalesPeriod.Month && salesOptions is not null)
+        {
+            var matches = periods.Where(i => i.TimeZoneId == salesOptions.CurrentValue.TimeZoneId
+                && i.From.Year == request.Date.Year && i.From.Month == request.Date.Month).ToArray();
+            if (matches is [var period])
+                selection = request with { Period = ExportSalesPeriod.Custom, From = period.From, Through = period.Through };
+        }
+        var source = await sales.ReadBalanceSourceAsync(selection, ct);
+        return EnergyBalanceCalculator.Calculate(source with { Request = request }, tariff.IsValid() ? tariff : new(), periods);
     }
 }
 
 public static class EnergyBalanceCalculator
 {
-    public static EnergyBalanceResult Calculate(ExportSalesResult source, GridPurchaseOptions tariff)
+    public static EnergyBalanceResult Calculate(ExportSalesResult source, GridPurchaseOptions tariff,
+        IReadOnlyList<GridInvoice>? periods = null)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(source.TimeZoneId);
         var asOf = source.UpdatedAt ?? source.End;
         var completed = source.UpdatedAt is { } updated
             ? new DateTimeOffset(updated.UtcTicks - updated.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero)
             : source.End;
-        var samples = (source.Hours ?? []).ToDictionary(hour => hour.Start);
+        var samples = GridCoverage.UniqueHours(source.Hours ?? []);
         var midnightCache = new Dictionary<DateOnly, DateTimeOffset>();
         DateTimeOffset Midnight(DateOnly day)
         {
@@ -48,19 +69,31 @@ public static class EnergyBalanceCalculator
         }
         var contractStart = Midnight(source.ContractStartDate);
 
-        var reportingStart = tariff.GetReportingMonthStartDay();
         DateOnly LocalDate(DateTimeOffset date) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(date, zone).DateTime);
         var startsOn = LocalDate(source.Start);
-        var anchor = ReportingMonthRange.AnchorContaining(startsOn, reportingStart);
-        var containingStart = ReportingMonthRange.ForAnchor(anchor, reportingStart).First;
+        var endsOn = LocalDate(source.End.AddTicks(-1));
+        var ledger = new GridSettlementCalendar(periods ?? [], source.TimeZoneId, tariff);
+        var period = ledger.At(startsOn);
+        var exact = period?.From == startsOn && period.Through == endsOn
+            && Midnight(startsOn) == source.Start && Midnight(endsOn.AddDays(1)) == source.End;
+        var postings = ledger.Fees(startsOn, endsOn).Select(f => (At: Midnight(f.Date), f.Fee))
+            .Where(f => f.At <= asOf).ToArray();
         var measured = source.Buckets.Select(bucket => Read(bucket.Start, bucket.End)).ToArray();
         var total = Combine(source.Start, source.End, measured);
         // Daily cards show the charge already booked for their reporting month. The ledger,
         // interval totals, and CSV still count that charge only once at its actual posting time.
         var display = source.Request.Period == ExportSalesPeriod.Day
-            ? source.Start <= asOf && Midnight(containingStart) <= asOf ? tariff.MonthlyFeePln : null
+            ? source.Start <= asOf ? ledger.FixedFee(startsOn) : null
             : total.FixedFeesPln;
-        return new(source, tariff, measured, total) { FixedFeesDisplayPln = display };
+        var verified = ledger.Verified(startsOn, endsOn);
+        var effective = verified && period?.Tariff is { } rates && period.Contains(endsOn)
+            ? tariff with { MonthlyFeePln = rates.FixedFeesPln, PricePlnPerKwh = rates.PricePlnPerKwh } : tariff;
+        return new(source, effective, measured, total)
+        {
+            FixedFeesDisplayPln = display, TariffVerified = verified,
+            Invoice = exact && period?.GrossPln is not null ? period : null,
+            Coverage = GridCoverage.From(samples, source.Start, total.ExpectedHours)
+        };
 
         EnergyBalanceBucket Read(DateTimeOffset start, DateTimeOffset end)
         {
@@ -68,7 +101,8 @@ public static class EnergyBalanceCalculator
             var expected = 0;
             var observed = 0;
             var valued = 0;
-            decimal gross = 0, purchased = 0, sold = 0, knownVariableNet = 0;
+            decimal gross = 0, purchased = 0, sold = 0;
+            decimal? cost = 0, knownVariableNet = 0;
             for (var at = start; at < until; at = at.AddHours(1))
             {
                 expected++;
@@ -82,28 +116,22 @@ public static class EnergyBalanceCalculator
                 // never between hours. This is a Deye-based estimate under that rule.
                 var billable = eligible ? Math.Max(0, incoming - outgoing) : incoming;
                 purchased += billable;
+                var price = billable * ledger.Rate(LocalDate(at));
+                cost += price;
                 var credit = eligible ? hour.EnergyValuePln * ExportSalesCalculator.DepositMultiplier : 0;
                 if (credit is not { } effectiveCredit) continue;
                 valued++;
                 sold += effectiveCredit;
-                if (tariff.PricePlnPerKwh is { } rate)
-                    knownVariableNet += billable * rate - effectiveCredit;
+                knownVariableNet += price - effectiveCredit;
             }
             // Book each reporting month once, at its first local midnight, independent of meter coverage.
-            decimal? fees = null;
-            if (tariff.MonthlyFeePln is { } monthly)
-            {
-                if (expected > 0) fees = 0;
-                var month = ReportingMonthRange.AnchorContaining(LocalDate(start), reportingStart);
-                for (var at = Midnight(ReportingMonthRange.ForAnchor(month, reportingStart).First);
-                    at < end && at <= asOf;
-                    at = Midnight(ReportingMonthRange.ForAnchor(month = month.AddMonths(1), reportingStart).First))
-                    if (at >= start) fees = (fees ?? 0) + monthly;
-            }
+            decimal? fees = expected > 0 && ledger.FixedFee(LocalDate(start)).HasValue ? 0 : null;
+            foreach (var posting in postings.Where(f => f.At >= start && f.At < end))
+                fees = (fees ?? 0) + posting.Fee;
             return Make(start, end, expected, observed, valued, observed == 0 ? null : gross,
-                observed == 0 ? null : purchased, observed == 0 ? null : purchased * tariff.PricePlnPerKwh,
+                observed == 0 ? null : purchased, observed == 0 ? null : cost,
                 fees, valued == 0 ? null : sold,
-                valued == 0 || !tariff.PricePlnPerKwh.HasValue ? null : knownVariableNet + fees);
+                valued == 0 ? null : knownVariableNet + fees);
         }
     }
 
@@ -114,12 +142,15 @@ public static class EnergyBalanceCalculator
             var values = buckets.Select(selector).Where(value => value.HasValue).ToArray();
             return values.Length == 0 ? null : values.Sum();
         }
-        var knownNet = Sum(row => row.KnownNetPln);
+        var missingRate = buckets.Any(row => row.MeasuredHours > 0 && row.PurchasePln is null);
+        var missingFee = buckets.Any(row => row.ExpectedHours > 0 && row.FixedFeesPln is null);
+        var knownNet = missingRate || missingFee ? null : Sum(row => row.KnownNetPln);
         if (knownNet.HasValue)
             knownNet += buckets.Where(row => !row.KnownNetPln.HasValue).Sum(row => row.FixedFeesPln ?? 0);
         return Make(start, end, buckets.Sum(row => row.ExpectedHours), buckets.Sum(row => row.MeasuredHours),
             buckets.Sum(row => row.ValuedHours), Sum(row => row.GrossImportKwh), Sum(row => row.PurchasedKwh),
-            Sum(row => row.PurchasePln), Sum(row => row.FixedFeesPln), Sum(row => row.ExportCreditPln), knownNet);
+            missingRate ? null : Sum(row => row.PurchasePln), missingFee ? null : Sum(row => row.FixedFeesPln),
+            Sum(row => row.ExportCreditPln), knownNet);
     }
 
     private static EnergyBalanceBucket Make(DateTimeOffset start, DateTimeOffset end, int expected, int observed,
